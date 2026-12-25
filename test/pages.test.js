@@ -165,7 +165,7 @@ test('the only GitHub Actions workflow is the test run, and it never merges, for
 test('package.json has no runtime dependencies', () => {
   const pkg = JSON.parse(read('package.json'));
   assert.equal(pkg.dependencies, undefined);
-  assert.deepEqual(pkg.devDependencies, { '@biomejs/biome': '2.6.7' });
+  assert.deepEqual(pkg.devDependencies, { '@biomejs/biome': '2.6.8' });
   assert.equal(pkg.scripts.test, 'node --test');
   assert.equal(pkg.scripts['check:style'], 'biome check');
 });
