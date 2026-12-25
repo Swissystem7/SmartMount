@@ -108,6 +108,11 @@ test('landing page CSS provides high-contrast button hover, focus-visible outlin
 
   // Facts hover polish
   assert.match(html, /\.facts div:hover\{border-color:rgba\(255,255,255,\.18\);background:#131326\}/);
+
+  // Facts shrink and wrap long code/words at 200% text size on narrow viewports
+  assert.match(html, /\.facts\{[^}]*grid-template-columns:minmax\(0,1fr\)/);
+  assert.match(html, /\.facts div\{[^}]*min-width:0/);
+  assert.match(html, /\.facts div\{[^}]*overflow-wrap:anywhere/);
 });
 
 test('landing page script dynamically populates panel limits from CONTROL_PARAMS', () => {
