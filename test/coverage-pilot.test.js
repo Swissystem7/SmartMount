@@ -30,18 +30,24 @@ test('scripts/smoke findChromiumExecutable discovers default and cache paths', (
   const realHome = process.env.HOME;
 
   try {
-    fs.existsSync = (p) => p === '/tmp/chrome' || p === '/tmp/home/.cache/ms-playwright' ||
+    fs.existsSync = (p) =>
+      p === '/tmp/chrome' ||
+      p === '/tmp/home/.cache/ms-playwright' ||
       p === '/tmp/home/.cache/ms-playwright/chromium-123/chrome-linux/chrome';
     fs.readdirSync = (p) => (p === '/tmp/home/.cache/ms-playwright' ? ['chromium-123'] : []);
     process.env.HOME = '/tmp/home';
 
     const fromDefault = smoke.findChromiumExecutable({
-      chromium: { executablePath: () => '/tmp/chrome' },
+      chromium: { executablePath: () => '/tmp/chrome' }
     });
     assert.equal(fromDefault, '/tmp/chrome');
 
     const fromCache = smoke.findChromiumExecutable({
-      chromium: { executablePath: () => { throw new Error('no bundled binary'); } },
+      chromium: {
+        executablePath: () => {
+          throw new Error('no bundled binary');
+        }
+      }
     });
     assert.equal(fromCache, '/tmp/home/.cache/ms-playwright/chromium-123/chrome-linux/chrome');
   } finally {
@@ -78,7 +84,7 @@ test('scripts/pr-size main returns expected status codes', () => {
 test('scripts/sync-control-params regenerates known targets', () => {
   const run = spawnSync(process.execPath, ['scripts/sync-control-params.js'], {
     cwd: root,
-    encoding: 'utf8',
+    encoding: 'utf8'
   });
   assert.equal(run.status, 0, run.stderr || run.stdout);
   assert.match(run.stdout, /synced control-params/);
@@ -88,18 +94,17 @@ test('scripts/sync-control-params regenerates known targets', () => {
   assert.match(generatedJs, /Object\.freeze/);
 
   const firmware = fs.readFileSync(path.join(root, 'firmware/smart_mount.ino'), 'utf8');
-  assert.match(
-    firmware,
-    /\/\/ >>> BEGIN GENERATED control-params[\s\S]*\/\/ <<< END GENERATED control-params/,
-  );
+  assert.match(firmware, /\/\/ >>> BEGIN GENERATED control-params[\s\S]*\/\/ <<< END GENERATED control-params/);
 });
 
 test('src/lib/sentryLoader exports to browser global and safely auto-inits', () => {
   const code = fs.readFileSync(path.join(root, 'src/lib/sentryLoader.js'), 'utf8');
   const context = {
     document: {
-      querySelector: () => { throw new Error('meta probe failed'); },
-    },
+      querySelector: () => {
+        throw new Error('meta probe failed');
+      }
+    }
   };
   vm.createContext(context);
   vm.runInContext(code, context, { filename: 'sentryLoader.js' });
