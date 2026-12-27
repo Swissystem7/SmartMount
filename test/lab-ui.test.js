@@ -376,7 +376,7 @@ test('lab UI moves the light to each preset and keeps exactly one button pressed
 
   const cases = [
     ['overhead', 400, 36],
-    ['direct', 520, 160],
+    ['direct', 440, 230],
     ['low', 160, 240],
     ['window', 695, 90],
   ];
