@@ -5,18 +5,18 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>SmartMount — גאומטריית בוהק</title>
 <meta name="description" content="חוק ההחזרה, ולמה יחס הארה (lux) אינו בהירות לצופה (cd/m²).">
-<meta name="theme-color" content="#0f1420">
+<meta name="theme-color" content="#1c1a2b">
 <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="../assets/site.css">
 <style>
 .grid{display:grid;grid-template-columns:1.35fr .85fr;gap:16px}
 @media(max-width:860px){.grid{grid-template-columns:1fr}}
 .card{background:#161b22;border:1px solid #21262d;border-radius:14px;padding:16px}
-.card h2{font-size:.78rem;letter-spacing:.08em;text-transform:uppercase;color:#58a6ff;margin-bottom:12px}
+.card h2{font-size:.78rem;letter-spacing:.08em;text-transform:uppercase;color:var(--accent);margin-bottom:12px}
 #scene{width:100%;height:auto;display:block;background:#0d1117;border-radius:10px;border:1px solid #21262d;touch-action:none}
 .row{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
 .btn{background:#0d1117;border:1px solid #30363d;color:#c9d1d9;border-radius:8px;cursor:pointer;padding:8px 12px;min-height:44px;font:600 .8rem inherit}
-.btn.on{background:#1f4068;border-color:#58a6ff;color:#8fc2ff}
+.btn.on{background:var(--accent);border-color:var(--accent);color:var(--ink)}
 label.sl{display:block;font-size:.78rem;color:var(--muted);margin:10px 0 6px}
 input[type=range]{width:100%;accent-color:#58a6ff;direction:ltr}
 #light,#eye{cursor:grab;outline:none}

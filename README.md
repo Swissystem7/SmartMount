@@ -19,7 +19,8 @@ SmartMount is a **portfolio piece, not a product** (market verdict: PARK). It is
 
 | עמוד | מה יש בו |
 |---|---|
-| [בית](https://swissystem7.github.io/SmartMount/) | 30 שניות: מה זה, PARK, מה לא נבדק |
+| [בית](https://swissystem7.github.io/SmartMount/) | חדר חי: גוררים את השמש והמסך נוטה (חוק הבקרה המשותף), ארבע תקלות (`#break`), והזרוע מול משקל המסך (`#arm`). הדמיה בדפדפן, לא מדידה |
+| [התיק בקצרה](https://swissystem7.github.io/SmartMount/about.html) | 30 שניות: מה זה, PARK, מה לא נבדק (עמוד הבית הקודם) |
 | [מקרה הנדסי](https://swissystem7.github.io/SmartMount/case/) | תיק למגייסים: באגי בטיחות, FSM, פשרות. הקושחה לא רצה על לוח |
 | [מעבדה הנדסית](https://swissystem7.github.io/SmartMount/lab/) | חדר וירטואלי + קונסולת תקלות (חיישן / WiFi / גבול פאנל) על חוק `smart_mount.ino` |
 | [מפרט בנייה](https://swissystem7.github.io/SmartMount/spec/) | BOM כנה, מחשבון מומנט מול NEMA17, חיווט SVG |
@@ -29,7 +30,7 @@ SmartMount is a **portfolio piece, not a product** (market verdict: PARK). It is
 | [תזמון והספק](https://swissystem7.github.io/SmartMount/runtime/) | פרופיל AccelStepper, גנט של `loop()`, הבזק שמש שמתפספס בין דגימות |
 | [תוכנית HIL](https://swissystem7.github.io/SmartMount/hil/) | שלושה-עשר מקרים על השולחן. אפס רצו. HIL-10 אוסר טלוויזיה |
 
-**הוצאו מהניווט ב-28.9.2026** (נשארים באוויר לקישור ישיר; התוכן המרכזי עבר לעמוד אחר, כדי שהתיק ייקרא ב-90 שניות):
+**הוצאו מהניווט ב-28.9.2026** (נשארים באוויר לקישור ישיר; התוכן המרכזי עבר לעמוד אחר, כדי שהתיק ייקרא ב-90 שניות. בעמוד הבית הם תחת «עוד»):
 
 | עמוד | מה יש בו | איפה התוכן המרכזי |
 |---|---|---|
@@ -80,7 +81,7 @@ node scripts/sync-control-params.js
 
 ## Sentry ו־Codecov
 
-- **Sentry:** מוגדר דרך `<meta name="sentry-dsn" content="__SENTRY_DSN__">` ב־`index.html` ומודול `src/lib/sentryLoader.js`. ללא DSN תקף (סוד `SENTRY_DSN`), Sentry אינו מופעל ואינו שולח דבר.
+- **Sentry:** מוגדר דרך `<meta name="sentry-dsn" content="__SENTRY_DSN__">` ב־`index.html` וב־`about.html` ומודול `src/lib/sentryLoader.js`. ללא DSN תקף (סוד `SENTRY_DSN`), Sentry אינו מופעל ואינו שולח דבר.
 - **Codecov:** צעד העלאת כיסוי בדיקות ב־CI (`.github/workflows/validate.yml`) ופקודת `npm run coverage` (`tools/codecov.js`). בהיעדר `CODECOV_TOKEN`, ההעלאה מדולגת בשקט והבדיקות מצליחות.
 
 ## כנות
@@ -107,6 +108,6 @@ npm --prefix e2e ci && npm --prefix e2e exec playwright install chromium   # onc
 npm run test:e2e     # installs e2e/ from its lockfile, serves the repo on 127.0.0.1:4174, runs e2e/tests
 ```
 
-They cover the home page and navigation, every page in Hebrew RTL without sideways scroll, the case filter, the dashboard control law (glare, failed sensor, manual), the lab fault console (dead sensor, `deg=99`, WiFi cut, panel switch) and the torque calculator.
+They cover the home page (room, faults, arm) and navigation, every page in Hebrew RTL without sideways scroll, the case filter, the dashboard control law (glare, failed sensor, manual), the lab fault console (dead sensor, `deg=99`, WiFi cut, panel switch) and the torque calculator.
 
 How the pieces fit: [ARCHITECTURE.md](ARCHITECTURE.md). What the tests prove: [docs/TESTING.md](docs/TESTING.md). On Windows, keep LF line endings (`.gitattributes` enforces them); a CRLF checkout breaks the firmware hash test.

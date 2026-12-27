@@ -70,7 +70,7 @@ function fakeElement(id, initial = {}) {
 }
 
 test('landing page HTML defines accessible landmarks, CTA buttons, and single primary button', () => {
-  const html = read('index.html');
+  const html = read('about.html');
 
   // Landmarks & Accessibility
   assert.match(html, /<a class="skip-link" href="#main">דלג לתוכן<\/a>/);
@@ -90,7 +90,7 @@ test('landing page HTML defines accessible landmarks, CTA buttons, and single pr
 });
 
 test('landing page CSS provides high-contrast button hover, focus-visible outline, and direct contact styles', () => {
-  const html = read('index.html');
+  const html = read('about.html');
 
   // Primary button hover contrast preservation
   assert.match(html, /a\.btn\.primary:hover\{color:#fff;filter:brightness\(1\.12\)\}/);
@@ -121,9 +121,9 @@ test('landing page script dynamically populates panel limits from CONTROL_PARAMS
     getElementById: (id) => (id === 'panelLimitsText' ? panelLimitsEl : null),
   };
 
-  const html = read('index.html');
+  const html = read('about.html');
   const scriptMatch = html.match(/<script>([\s\S]*?)<\/script>\s*<\/body>/);
-  assert.ok(scriptMatch, 'missing inline script block in index.html');
+  assert.ok(scriptMatch, 'missing inline script block in about.html');
   const inlineScript = scriptMatch[1];
 
   const controlParamsCode = read('src/lib/control-params.js');
