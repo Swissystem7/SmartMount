@@ -12,6 +12,14 @@ const fs = require('fs');
 const path = require('path');
 
 const root = path.join(__dirname, '..');
+
+// Leave an up-to-date file alone: rewriting it empties it for a moment, and a
+// test that reads it in that moment (tests run in parallel) sees no content.
+function writeIfChanged(file, content) {
+  if (fs.existsSync(file) && fs.readFileSync(file, 'utf8') === content) return;
+  fs.writeFileSync(file, content);
+}
+
 const jsonPath = path.join(root, 'config', 'control-params.json');
 const spec = JSON.parse(fs.readFileSync(jsonPath, 'utf8'));
 
@@ -54,7 +62,7 @@ if (!re.test(ino)) {
   throw new Error('smart_mount.ino is missing the GENERATED control-params markers');
 }
 ino = ino.replace(re, inoBlock);
-fs.writeFileSync(inoPath, ino);
+writeIfChanged(inoPath, ino);
 
 const js = `// GENERATED from config/control-params.json by scripts/sync-control-params.js — do not edit.
 (function (root, factory) {
@@ -81,5 +89,5 @@ const js = `// GENERATED from config/control-params.json by scripts/sync-control
   });
 });
 `;
-fs.writeFileSync(path.join(root, 'src', 'lib', 'control-params.js'), js);
+writeIfChanged(path.join(root, 'src', 'lib', 'control-params.js'), js);
 console.log('synced control-params → firmware/smart_mount.ino + src/lib/control-params.js');
