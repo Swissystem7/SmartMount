@@ -5,11 +5,11 @@
 // instrument is required, and what a pass on the host still cannot claim.
 // status is hard-coded 'never-run' — flipping it requires a human and a
 // bench log, not a green npm test.
-(function (root, factory) {
+((root, factory) => {
   const api = factory();
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.SM_HIL = api;
-})(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+})(typeof globalThis !== 'undefined' ? globalThis : this, () => {
   const STATUS = 'never-run';
 
   const FIXTURES = Object.freeze([
@@ -173,13 +173,13 @@
   }
 
   function byFixture(fixture) {
-    return CASES.filter(function (c) { return c.fixture === fixture; });
+    return CASES.filter((c) => c.fixture === fixture);
   }
 
   function summary() {
     const hazards = { none: 0, low: 0, high: 0 };
     const byFix = {};
-    CASES.forEach(function (c) {
+    CASES.forEach((c) => {
       hazards[c.hazard] = (hazards[c.hazard] || 0) + 1;
       byFix[c.fixture] = (byFix[c.fixture] || 0) + 1;
     });
@@ -197,7 +197,11 @@
     const raw = String(logText || '');
     const hasBoot = /SmartMount starting|ESP-ROM|rst:0x/i.test(raw);
     const hasSensorInit = /BH1750.*(0x23|0x5C)|Sensor/i.test(raw);
-    const hasWifi = /WiFi connected|IP address|\/status/i.test(raw);
+    // The .ino prints exactly "IP: " + WiFi.localIP() on connect (protocol.js
+    // SERIAL_WIFI_OK), never "WiFi connected" or "IP address". Without the
+    // real line, a board that did join the network read as hasWifi=false.
+    const hasWifi = /WiFi connected|IP address|\/status/i.test(raw) ||
+      /^\s*IP: \d{1,3}(?:\.\d{1,3}){3}\s*$/m.test(raw);
     const hasHoldSafety = /holding position|Sensor read error/i.test(raw);
 
     const matched = [];

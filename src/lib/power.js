@@ -8,11 +8,11 @@
 // Holding torque of a stepper is ~0 when the driver is unpowered — see
 // torque.js. This file answers the other half: what it *costs* to keep
 // those coils on.
-(function (root, factory) {
+((root, factory) => {
   const api = factory();
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.SM_POWER = api;
-})(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+})(typeof globalThis !== 'undefined' ? globalThis : this, () => {
   const LOGIC_V = 3.3;
   const MOTOR_V = 12;
   const USB_5V_BUDGET_W = 2.5; // 5 V × 500 mA, a phone-charger class port
@@ -284,7 +284,11 @@
     const bestPack = smallestPackFor(requiredWh, needsMotorRail);
 
     let kind = 'hours-ok';
-    if (!pack.canMotor12v && motorNeeded && day.holdW > 0) kind = 'pack-cannot-motor-rail';
+    // holdW is the winding I²R and is > 0 whether or not the coils stay on,
+    // so gating on it sent a worm build to 'pack-cannot-motor-rail' ("coils
+    // on drain it anyway") and left 'pack-cannot-move-pulse' unreachable.
+    // Idle coils are what make it a hold problem.
+    if (!pack.canMotor12v && motorNeeded && day.coilsIdle > 0) kind = 'pack-cannot-motor-rail';
     else if (!pack.canMotor12v && day.coilsIdle === 0 && day.moveW > 0) kind = 'pack-cannot-move-pulse';
     else if (day.coilsIdle > 0 && hoursOnPack < 6) kind = 'hold-kills-pack';
     else if (day.coilsIdle === 0 && hoursOnPack >= 12) kind = 'worm-makes-ups-viable';
