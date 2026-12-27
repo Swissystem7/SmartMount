@@ -6,6 +6,7 @@ const path = require('node:path');
 const root = path.join(__dirname, '..');
 const pages = [
   'index.html',
+  'about.html',
   '404.html',
   'case/index.html',
   'lab/index.html',
@@ -67,9 +68,12 @@ test('cut pages are out of every nav and out of the landing list', () => {
       assert.doesNotMatch(nav, new RegExp('href="[./]*' + cut + '/"'), rel + ' nav still lists ' + cut);
     }
   }
-  const more = (read('index.html').match(/<p class="more">[\s\S]*?<\/p>/) || [''])[0];
+  const more = (read('about.html').match(/<p class="more">[\s\S]*?<\/p>/) || [''])[0];
+  const list = (read('index.html').match(/<ul class="file-list">[\s\S]*?<\/ul>/) || [''])[0];
+  assert.match(list, /\.\/case\//);
   for (const cut of Object.keys(CUT)) {
     assert.doesNotMatch(more, new RegExp('\\./' + cut + '/'), 'landing list still has ' + cut);
+    assert.doesNotMatch(list, new RegExp('\\./' + cut + '/'), 'home list still has ' + cut);
   }
 });
 
@@ -128,7 +132,7 @@ test('new pages load the host modules they claim to run', () => {
 });
 
 test('landing is a 30-second story, not a 12-button catalog', () => {
-  const html = read('index.html');
+  const html = read('about.html');
   assert.match(html, /לא רצה על לוח/);
   assert.match(html, /לא כויל/);
   assert.match(html, /PARK|אין נתיב הכנסה/);

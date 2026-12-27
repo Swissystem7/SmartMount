@@ -88,7 +88,7 @@ test('MONETIZATION.md states the same verdict with check dates', () => {
 });
 
 test('landing states the measured compile, with the BUILD date, and still says not flashed', () => {
-  const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+  const html = fs.readFileSync(path.join(__dirname, '..', 'about.html'), 'utf8');
   const [y, m, d] = C.BUILD.date.split('-').map(Number);
   const heDate = d + '.' + m + '.' + y;
   const fact = (html.match(/<div><b>מתקמפל[\s\S]*?<\/div>/) || [''])[0];

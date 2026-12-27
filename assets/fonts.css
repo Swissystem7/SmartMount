@@ -1,0 +1,6 @@
+/* The site's own fonts, served from this repo (license: fonts/OFL.txt).
+   Miriam Libre for headings, Noto Sans Hebrew for text. */
+@font-face { font-family: "Miriam Libre"; font-weight: 400 700; font-display: swap; src: url("fonts/miriam-libre-hebrew.woff2") format("woff2"); unicode-range: U+0307-0308, U+0590-05FF, U+200C-2010, U+20AA, U+25CC, U+FB1D-FB4F; }
+@font-face { font-family: "Miriam Libre"; font-weight: 400 700; font-display: swap; src: url("fonts/miriam-libre-latin.woff2") format("woff2"); unicode-range: U+0020-007E, U+00A0, U+00AB, U+00B0-00B2, U+00B7, U+00B9, U+00BB, U+00D7, U+2013-2014, U+2018-201E, U+2022, U+2026, U+2212; }
+@font-face { font-family: "Noto Sans Hebrew"; font-weight: 100 900; font-display: swap; src: url("fonts/noto-sans-hebrew-hebrew.woff2") format("woff2"); unicode-range: U+0307-0308, U+0590-05FF, U+200C-2010, U+20AA, U+25CC, U+FB1D-FB4F; }
+@font-face { font-family: "Noto Sans Hebrew"; font-weight: 100 900; font-display: swap; src: url("fonts/noto-sans-hebrew-latin.woff2") format("woff2"); unicode-range: U+0020-007E, U+00A0, U+00AB, U+00B0-00B2, U+00B7, U+00B9, U+00BB, U+00D7, U+2013-2014, U+2018-201E, U+2022, U+2026, U+2212; }

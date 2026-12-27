@@ -58,7 +58,7 @@ test('the Hebrew recruiter issue form warns it is public and asks for no phone o
 });
 
 test('case and landing carry the contact box: issue form in HTML, direct link hidden', () => {
-  for (const rel of ['case/index.html', 'index.html']) {
+  for (const rel of ['case/index.html', 'about.html', 'index.html']) {
     const html = read(rel);
     assert.match(html, /id="contactBox"/, rel);
     assert.match(html, /data-contact-direct[^>]*hidden|hidden[^>]*data-contact-direct/, rel);
