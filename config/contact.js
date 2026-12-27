@@ -8,7 +8,7 @@
 // If it is emptied, every page shows the Hebrew GitHub issue form instead.
 (function (root) {
   const cfg = Object.freeze({
-    CONTACT: 'https://docs.google.com/forms/d/e/1FAIpQLSdT8YduNx-VWKM3bWGUJdiSj4Sw9D-EA6R6c-oYVYCQmOVXxQ/viewform?usp=pp_url&entry.368039752=SmartMount',
+    CONTACT: 'https://docs.google.com/forms/d/e/1FAIpQLSelVq7RR2cvFw06kFtNe7pUvoGRJqYlQ6C0TjcxQQQxOmAgNg/viewform?usp=pp_url&hl=iw&entry.1082034994=SmartMount',
     ISSUE_FORM: 'https://github.com/Swissystem7/SmartMount/issues/new?template=recruiter.yml',
   });
   if (typeof module === 'object' && module.exports) module.exports = cfg;
