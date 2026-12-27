@@ -492,10 +492,12 @@ function svgPt(evt) {
   pt.x = evt.clientX; pt.y = evt.clientY;
   return pt.matrixTransform(ctm.inverse());
 }
+// "direct" sits right by the top sensor, so its glare ratio passes the threshold
+// and the arm visibly tilts. The other three stay below it: no tilt needed.
 const LIGHT_PRESETS = {
   window: { x: 695, y: 90, label: 'אור בחלון (בוהק)' },
   overhead: { x: 400, y: 36, label: 'מנורת תקרה' },
-  direct: { x: 520, y: 160, label: 'מול החיישן' },
+  direct: { x: 440, y: 230, label: 'מול החיישן' },
   low: { x: 160, y: 240, label: 'אור צד נמוך' },
 };
 

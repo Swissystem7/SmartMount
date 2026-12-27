@@ -23,7 +23,10 @@ for (const packId of ['usb-10ah', '2s18650']) {
 }
 
 test('every kind sizeBattery can return has a sentence on the power page', () => {
-  const html = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'power', 'index.html'), 'utf8');
+  const html = require('node:fs').readFileSync(
+    require('node:path').join(__dirname, '..', 'power', 'index.html'),
+    'utf8'
+  );
   const kinds = new Set();
   for (const packId of P.PACKS.map((p) => p.id)) {
     for (const selfLocking of [false, true]) {

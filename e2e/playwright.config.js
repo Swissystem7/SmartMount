@@ -2,7 +2,6 @@
 // It lives under e2e/ with its own package.json so the root package stays
 // dependency-free (test/install.test.js and test/pages.test.js enforce that).
 // `npm test` (node --test) never loads this file or the specs.
-'use strict';
 
 const path = require('node:path');
 const { defineConfig, devices } = require('@playwright/test');

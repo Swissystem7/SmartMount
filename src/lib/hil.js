@@ -5,11 +5,11 @@
 // instrument is required, and what a pass on the host still cannot claim.
 // status is hard-coded 'never-run' — flipping it requires a human and a
 // bench log, not a green npm test.
-(function (root, factory) {
+((root, factory) => {
   const api = factory();
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.SM_HIL = api;
-})(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+})(typeof globalThis !== 'undefined' ? globalThis : this, () => {
   const STATUS = 'never-run';
 
   const FIXTURES = Object.freeze([
@@ -173,13 +173,13 @@
   }
 
   function byFixture(fixture) {
-    return CASES.filter(function (c) { return c.fixture === fixture; });
+    return CASES.filter((c) => c.fixture === fixture);
   }
 
   function summary() {
     const hazards = { none: 0, low: 0, high: 0 };
     const byFix = {};
-    CASES.forEach(function (c) {
+    CASES.forEach((c) => {
       hazards[c.hazard] = (hazards[c.hazard] || 0) + 1;
       byFix[c.fixture] = (byFix[c.fixture] || 0) + 1;
     });

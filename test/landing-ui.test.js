@@ -108,6 +108,11 @@ test('landing page CSS provides high-contrast button hover, focus-visible outlin
 
   // Facts hover polish
   assert.match(html, /\.facts div:hover\{border-color:rgba\(255,255,255,\.18\);background:#131326\}/);
+
+  // Facts shrink and wrap long code/words at 200% text size on narrow viewports
+  assert.match(html, /\.facts\{[^}]*grid-template-columns:minmax\(0,1fr\)/);
+  assert.match(html, /\.facts div\{[^}]*min-width:0/);
+  assert.match(html, /\.facts div\{[^}]*overflow-wrap:anywhere/);
 });
 
 test('landing page script dynamically populates panel limits from CONTROL_PARAMS', () => {
@@ -150,7 +155,7 @@ test('landing page contact box correctly reveals direct link or recruiter fallba
   };
 
   // Case 1: Active Google Form in config
-  const ownerForm = 'https://docs.google.com/forms/d/e/1FAIpQLSdT8YduNx-VWKM3bWGUJdiSj4Sw9D-EA6R6c-oYVYCQmOVXxQ/viewform?usp=pp_url&entry.368039752=SmartMount';
+  const ownerForm = 'https://docs.google.com/forms/d/e/1FAIpQLSelVq7RR2cvFw06kFtNe7pUvoGRJqYlQ6C0TjcxQQQxOmAgNg/viewform?usp=pp_url&hl=iw&entry.1082034994=SmartMount';
   const cfgActive = {
     CONTACT: ownerForm,
     ISSUE_FORM: 'https://github.com/Swissystem7/SmartMount/issues/new?template=recruiter.yml',

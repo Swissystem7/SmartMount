@@ -1,7 +1,6 @@
 // Interactive flows a visitor tries after the home page (CT-014):
 // the engineering case filter, the control dashboard, the fault-injection lab
 // and the torque calculator. Desktop + 360px mobile.
-'use strict';
 
 const { test, expect } = require('./fixtures');
 
@@ -9,7 +8,7 @@ function metric(page, id) {
   return page.locator('#' + id + ' b');
 }
 
-test('case: filter the review findings by severity', async function ({ page }) {
+test('case: filter the review findings by severity', async ({ page }) => {
   await page.goto('/case/');
   const filters = page.getByRole('group', { name: 'סינון באגים לפי חומרה' });
   await expect(page.locator('#bugFilterCount')).toHaveText('מציג 6 מתוך 6 ממצאי סקירה');
@@ -23,8 +22,8 @@ test('case: filter the review findings by severity', async function ({ page }) {
   await expect(page.locator('#bugFilterCount')).toHaveText('מציג 6 מתוך 6 ממצאי סקירה');
 });
 
-test.describe('dashboard: the control law in the browser', function () {
-  test('glare tilts to the target, a failed sensor holds the angle', async function ({ page }) {
+test.describe('dashboard: the control law in the browser', () => {
+  test('glare tilts to the target, a failed sensor holds the angle', async ({ page }) => {
     await page.goto('/dashboard/');
     await expect(metric(page, 'mDec')).toHaveText('שקט');
     await expect(page.locator('#angleVal')).toHaveText('0.0°');
@@ -41,7 +40,7 @@ test.describe('dashboard: the control law in the browser', function () {
     await expect(page.locator('#angleVal')).toHaveText('15.1°');
   });
 
-  test('manual mode unlocks the manual angle slider', async function ({ page }) {
+  test('manual mode unlocks the manual angle slider', async ({ page }) => {
     await page.goto('/dashboard/');
     const manual = page.getByRole('slider', { name: /זווית ידנית/ });
     await expect(manual).toBeDisabled();
@@ -53,8 +52,8 @@ test.describe('dashboard: the control law in the browser', function () {
   });
 });
 
-test.describe('lab: fault-injection console', function () {
-  test('a dead top sensor reads FAIL and the firmware loop holds', async function ({ page }) {
+test.describe('lab: fault-injection console', () => {
+  test('a dead top sensor reads FAIL and the firmware loop holds', async ({ page }) => {
     await page.goto('/lab/');
     await expect(page.locator('#badgeAuto')).toHaveText('auto ON');
     await page.getByRole('button', { name: 'כשל עליון' }).click();
@@ -63,7 +62,7 @@ test.describe('lab: fault-injection console', function () {
     await expect(metric(page, 'mDec')).toHaveText('HOLD');
   });
 
-  test('deg=99 over HTTP returns 200, turns auto off and clamps to the OLED limit', async function ({ page }) {
+  test('deg=99 over HTTP returns 200, turns auto off and clamps to the OLED limit', async ({ page }) => {
     await page.goto('/lab/');
     await page.getByRole('button', { name: 'שלח deg=99' }).click();
     await expect(page.locator('#httpLog')).toContainText('POST /set-angle?deg=99');
@@ -76,7 +75,7 @@ test.describe('lab: fault-injection console', function () {
     await expect(page.locator('#badgeAuto')).toHaveText('auto ON');
   });
 
-  test('cutting WiFi keeps local auto mode and prints the firmware line', async function ({ page }) {
+  test('cutting WiFi keeps local auto mode and prints the firmware line', async ({ page }) => {
     await page.goto('/lab/');
     await page.getByRole('button', { name: 'נתק WiFi' }).click();
     await expect(page.locator('#badgeWifi')).toHaveText('WiFi DOWN');
@@ -84,16 +83,19 @@ test.describe('lab: fault-injection console', function () {
     await expect(page.locator('#badgeAuto')).toHaveText('auto ON');
   });
 
-  test('switching the panel type is reflected in the pressed state', async function ({ page }) {
+  test('switching the panel type is reflected in the pressed state', async ({ page }) => {
     await page.goto('/lab/');
     const panels = page.getByRole('group', { name: 'סוג פאנל' });
     await panels.getByRole('button', { name: 'LED 20°', exact: true }).click();
     await expect(panels.getByRole('button', { name: 'LED 20°', exact: true })).toHaveAttribute('aria-pressed', 'true');
-    await expect(panels.getByRole('button', { name: 'OLED 40°', exact: true })).toHaveAttribute('aria-pressed', 'false');
+    await expect(panels.getByRole('button', { name: 'OLED 40°', exact: true })).toHaveAttribute(
+      'aria-pressed',
+      'false'
+    );
   });
 });
 
-test('spec: torque calculator reacts to mass and to a self-locking drive', async function ({ page }) {
+test('spec: torque calculator reacts to mass and to a self-locking drive', async ({ page }) => {
   await page.goto('/spec/');
   const verdict = page.locator('#tVerdict');
   await expect(verdict).not.toHaveText('מחשבים…');

@@ -17,15 +17,14 @@ test('package-lock.json exists and matches package.json', () => {
   assert.deepEqual(lock.packages[''].engines, pkg.engines);
 });
 
-// The README promises host tests "without dependencies"; the lockfile is the
-// place a new one would show up first.
-test('the project has no npm dependencies', () => {
+// The README promises host tests "without dependencies": the linter is the only
+// dev tool, and the app itself ships nothing from npm.
+test('the project has no runtime npm dependencies', () => {
   const pkg = readJson('package.json');
-  const lock = readJson('package-lock.json');
-  for (const k of ['dependencies', 'devDependencies', 'optionalDependencies', 'peerDependencies']) {
+  for (const k of ['dependencies', 'optionalDependencies', 'peerDependencies']) {
     assert.equal(pkg[k], undefined, `package.json has ${k}`);
   }
-  assert.deepEqual(Object.keys(lock.packages), ['']);
+  assert.deepEqual(Object.keys(pkg.devDependencies), ['@biomejs/biome']);
 });
 
 test('engines.node covers the Node version CI uses', () => {

@@ -8,11 +8,11 @@
 // Holding torque of a stepper is ~0 when the driver is unpowered — see
 // torque.js. This file answers the other half: what it *costs* to keep
 // those coils on.
-(function (root, factory) {
+((root, factory) => {
   const api = factory();
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.SM_POWER = api;
-})(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+})(typeof globalThis !== 'undefined' ? globalThis : this, () => {
   const LOGIC_V = 3.3;
   const MOTOR_V = 12;
   const USB_5V_BUDGET_W = 2.5; // 5 V × 500 mA, a phone-charger class port

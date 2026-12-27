@@ -1,7 +1,6 @@
 #!/usr/bin/env node
 // Zero-dependency static server for the E2E suite (CT-014). Serves the repo
 // root the way GitHub Pages does (directory -> index.html), on 127.0.0.1 only.
-'use strict';
 
 const http = require('node:http');
 const fs = require('node:fs');
@@ -36,9 +35,9 @@ function resolve(rawUrl) {
   return file;
 }
 
-const server = http.createServer(function (req, res) {
+const server = http.createServer((req, res) => {
   const file = resolve(req.url);
-  fs.stat(file || '', function (err, stat) {
+  fs.stat(file || '', (err, stat) => {
     if (!file || err || !stat.isFile()) {
       // Like GitHub Pages: unknown paths get the site's 404 page.
       res.writeHead(404, { 'Content-Type': 'text/html; charset=utf-8' });
@@ -54,6 +53,6 @@ const server = http.createServer(function (req, res) {
 });
 
 const port = Number(process.env.PORT) || 4174;
-server.listen(port, '127.0.0.1', function () {
+server.listen(port, '127.0.0.1', () => {
   console.log('SmartMount e2e server: http://127.0.0.1:' + port + '/');
 });

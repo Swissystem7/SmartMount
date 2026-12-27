@@ -4,7 +4,6 @@
 //   external requests today (Sentry stays off without a DSN); the guard keeps
 //   it that way and the test fails if one appears.
 // - Uncaught page errors, console errors and 4xx/5xx responses fail the test.
-'use strict';
 
 const base = require('@playwright/test');
 
@@ -13,18 +12,20 @@ const test = base.test.extend({
     const origin = new URL(baseURL).origin;
     const external = [];
     const errors = [];
-    await page.route('**/*', function (route) {
+    await page.route('**/*', (route) => {
       const url = route.request().url();
       if (url.startsWith(origin) || url.startsWith('data:') || url.startsWith('blob:')) return route.continue();
       external.push(url);
       return route.abort();
     });
-    page.on('pageerror', function (err) { errors.push(err.message); });
-    page.on('console', function (msg) {
+    page.on('pageerror', (err) => {
+      errors.push(err.message);
+    });
+    page.on('console', (msg) => {
       // A failed resource is reported below with its URL instead.
       if (msg.type() === 'error' && !/^Failed to load resource/.test(msg.text())) errors.push(msg.text());
     });
-    page.on('response', function (res) {
+    page.on('response', (res) => {
       // Browsers ask for /favicon.ico on their own; the site does not ship one.
       if (res.status() >= 400 && !/\/favicon\.ico$/.test(res.url())) errors.push(res.status() + ' ' + res.url());
     });

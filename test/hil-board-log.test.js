@@ -10,7 +10,9 @@ const P = require('../src/lib/protocol.js');
 test('the firmware connect line counts as WiFi', () => {
   const ino = fs.readFileSync(path.join(__dirname, '..', 'firmware', 'smart_mount.ino'), 'utf8');
   assert.ok(ino.includes(`Serial.println("${P.SERIAL_WIFI_OK}" + WiFi.localIP().toString())`));
-  const r = H.validateBoardRunLog('rst:0x1 (POWERON_RESET),boot:0x13\r\n' + P.serialOnBoot(true, '192.168.1.50') + '\r\n');
+  const r = H.validateBoardRunLog(
+    'rst:0x1 (POWERON_RESET),boot:0x13\r\n' + P.serialOnBoot(true, '192.168.1.50') + '\r\n'
+  );
   assert.equal(r.hasBoot, true);
   assert.equal(r.hasWifi, true);
 });
