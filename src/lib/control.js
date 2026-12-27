@@ -13,11 +13,11 @@
 //                             capped by what the panel can take
 //
 // OLED ~178° viewing angle; VA/LED wash out off-axis so they get a tighter tilt cap.
-(function (root, factory) {
+((root, factory) => {
   const api = factory();
   if (typeof module === 'object' && module.exports) module.exports = api;
   else Object.assign(root, api);
-})(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+})(typeof globalThis !== 'undefined' ? globalThis : this, () => {
   const P = (typeof module === 'object' && module.exports)
     ? require('./control-params')
     : globalThis.CONTROL_PARAMS;
@@ -69,16 +69,20 @@
     if (typeof customLimit === 'object' && customLimit !== null) {
       customLimit = customLimit.limit ?? customLimit.maxAngle ?? customLimit.max;
     }
-    if (typeof customLimit === 'number' && Number.isFinite(customLimit)) {
-      return { panel, limit: customLimit };
-    }
-    if (panel === 'CUSTOM' && customLimit !== undefined) {
-      return { panel, limit: customLimit };
+    // A custom limit is a tilt cap in degrees: finite and not negative. NaN,
+    // a string or ±Infinity used to come back as the limit itself, so the law
+    // returned NaN (a NaN step count) or an uncapped 235°; a negative cap
+    // pinned every angle to that negative value. Reject them instead.
+    if (customLimit !== undefined) {
+      if (typeof customLimit === 'number' && Number.isFinite(customLimit) && customLimit >= 0) {
+        return { panel, limit: customLimit };
+      }
+      return { panel, limit: undefined };
     }
     // PANEL_LIMITS is a plain object, so PANEL_LIMITS['toString'] is an inherited FUNCTION, not
     // undefined: the guard used to wave it through and the control law then returned NaN - a
     // NaN angle is a NaN step count at the stepper. Look the key up on the object itself only.
-    const own = PANEL_LIMITS && Object.prototype.hasOwnProperty.call(PANEL_LIMITS, panel)
+    const own = PANEL_LIMITS && Object.hasOwn(PANEL_LIMITS, panel)
       ? PANEL_LIMITS[panel]
       : undefined;
     const limit = typeof own === 'number' && Number.isFinite(own) ? own : undefined;
