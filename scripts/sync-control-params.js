@@ -91,3 +91,5 @@ const js = `// GENERATED from config/control-params.json by scripts/sync-control
 `;
 writeIfChanged(path.join(root, 'src', 'lib', 'control-params.js'), js);
 console.log('synced control-params → firmware/smart_mount.ino + src/lib/control-params.js');
+
+module.exports = { writeIfChanged };
