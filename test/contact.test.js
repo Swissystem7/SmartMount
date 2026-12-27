@@ -14,7 +14,7 @@ const FORM = 'https://github.com/Swissystem7/SmartMount/issues/new?template=recr
 
 // Set on 28.9: the public contact channel for all his apps is his Google Form
 // "משוב על האפליקציות", with the app field pre-filled as SmartMount (an exact option of the form).
-const OWNER_FORM = 'https://docs.google.com/forms/d/e/1FAIpQLSdT8YduNx-VWKM3bWGUJdiSj4Sw9D-EA6R6c-oYVYCQmOVXxQ/viewform?usp=pp_url&entry.368039752=SmartMount';
+const OWNER_FORM = 'https://docs.google.com/forms/d/e/1FAIpQLSelVq7RR2cvFw06kFtNe7pUvoGRJqYlQ6C0TjcxQQQxOmAgNg/viewform?usp=pp_url&hl=iw&entry.1082034994=SmartMount';
 
 test('config/contact.js holds one CONTACT value: the owner\'s Google Form', () => {
   const cfg = require('../config/contact');
@@ -22,7 +22,7 @@ test('config/contact.js holds one CONTACT value: the owner\'s Google Form', () =
   assert.equal(cfg.CONTACT, OWNER_FORM);
   assert.equal(cfg.ISSUE_FORM, FORM);
   const src = read('config/contact.js');
-  assert.doesNotMatch(src, /@[a-z0-9-]+\.[a-z]{2,}|0\d{1,2}-?\d{7}|\+972/i, 'no email or phone in the config');
+  assert.doesNotMatch(src, /@[a-z0-9-]+\.[a-z]{2,}|(?<!\d)0\d{1,2}-?\d{7}|\+972/i, 'no email or phone in the config');
 });
 
 test('resolveContact: empty or unsafe value falls back to the issue form', () => {
