@@ -29,6 +29,11 @@
 .log div{background:#0d1117;border:1px solid #21262d;border-radius:7px;padding:6px 9px;font-size:.75rem;color:#c9d1d9}
 .legend{display:flex;flex-wrap:wrap;gap:12px;margin-top:10px;font-size:.75rem;color:var(--muted)}
 .legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-left:5px;vertical-align:middle}
+.ratio{margin-top:14px}
+#ratioPlot{width:100%;height:120px;display:block;background:#0d1117;border-radius:10px;border:1px solid #21262d}
+.ratio-line{fill:none;stroke:#58a6ff;stroke-width:2.5;stroke-linejoin:round;stroke-linecap:round;vector-effect:non-scaling-stroke}
+#ratioThreshold{stroke:#f85149;stroke-width:1.5;stroke-dasharray:6 5;vector-effect:non-scaling-stroke}
+.ratio-axis{display:flex;justify-content:space-between;gap:12px;direction:ltr;margin-top:4px;font-size:.75rem;color:var(--muted)}
 .hint{font-size:.78rem;color:var(--muted);margin-top:8px;line-height:1.5}
 label.sl{display:block;font-size:.78rem;color:var(--muted);margin:10px 0 6px}
 input[type=range]{width:100%;accent-color:#58a6ff;direction:ltr}
@@ -114,6 +119,14 @@ pre.mono{background:#0d1117;border:1px solid #21262d;border-radius:8px;padding:1
         <span><i style="background:#f0a500"></i>חיישן עליון (0x23)</span>
         <span><i style="background:#58a6ff"></i>חיישן תחתון (0x5C)</span>
         <span><i style="background:#f85149"></i>צל נאיבי (כשל → מקסימום)</span>
+      </div>
+      <div class="ratio">
+        <svg id="ratioPlot" viewBox="0 0 600 120" preserveAspectRatio="none" role="img" aria-label="גרף יחס החיישנים ב-60 השניות האחרונות" dir="ltr">
+          <g id="ratioLines"></g>
+          <line id="ratioThreshold" x1="0" y1="60" x2="600" y2="60"/>
+        </svg>
+        <div class="ratio-axis"><span dir="rtl">לפני 60 שניות</span><span dir="rtl">עכשיו</span></div>
+        <p class="hint">יחס עליון/תחתון · קו מקווקו = סף בוהק (<span id="ratioThresholdVal">3.0</span>). ראש הגרף = <span id="ratioMaxVal">6.0</span>. רווח בקו = חיישן שלא החזיר קריאה.</p>
       </div>
       <div class="row" role="group" aria-label="תרחישי תאורה בחדר" id="lightPresets" style="margin-top:12px">
         <button type="button" class="btn on" data-preset="window" aria-pressed="true">אור בחלון (בוהק)</button>
@@ -234,6 +247,7 @@ pre.mono{background:#0d1117;border:1px solid #21262d;border-radius:8px;padding:1
 <script src="../src/lib/control-params.js"></script>
 <script src="../src/lib/control.js"></script>
 <script src="../src/lib/protocol.js"></script>
+<script src="../src/lib/ratio-history.js"></script>
 <script>
 const PANEL_NAMES  = CONTROL_PARAMS.panelNames;
 const LIMITS = CONTROL_PARAMS.limitsArray;
@@ -255,6 +269,36 @@ let autoMode = true;
 let lastLux = { top: 0, bot: 0 };
 let light = { x: 695, y: 90 };
 let lieOffset = 0;
+
+// The graph keeps one ratio sample every 5 ticks: 80 ms × 5 = 0.4 s, so 150
+// samples are the last 60 seconds. null is a failed read and draws as a gap.
+const RATIO_EVERY_TICKS = 5;
+const RATIO_SAMPLES = 150;
+const RATIO_BOX = { width: 600, height: 120 };
+let ratioHistory = [];
+let ratioTicks = 0;
+
+function paintRatio() {
+  const seen = ratioHistory.filter((v) => v !== null);
+  const yMax = Math.max(2 * GLARE_THRESHOLD, ...seen);
+  const lines = SM_RATIO_HISTORY.toPolylines(ratioHistory, { ...RATIO_BOX, yMax: yMax, slots: RATIO_SAMPLES });
+  document.getElementById('ratioLines').innerHTML = lines.map((points) =>
+    // A lone reading between two failures is one point; repeat it so the round cap shows as a dot.
+    '<polyline class="ratio-line" points="' + (points.includes(' ') ? points : points + ' ' + points) + '"/>').join('');
+  const y = String(SM_RATIO_HISTORY.thresholdY(GLARE_THRESHOLD, { height: RATIO_BOX.height, yMax: yMax }));
+  const line = document.getElementById('ratioThreshold');
+  line.setAttribute('y1', y);
+  line.setAttribute('y2', y);
+  document.getElementById('ratioThresholdVal').textContent = GLARE_THRESHOLD.toFixed(1);
+  document.getElementById('ratioMaxVal').textContent = yMax.toFixed(1);
+}
+
+function sampleRatio(ratio) {
+  ratioTicks += 1;
+  if (ratioTicks % RATIO_EVERY_TICKS !== 0) return;
+  ratioHistory = SM_RATIO_HISTORY.pushSample(ratioHistory, ratio, RATIO_SAMPLES);
+  paintRatio();
+}
 
 function decide(luxTop, luxBot, heldAngle, panelIdx) {
   const name = PANEL_NAMES[panelIdx];
@@ -420,6 +464,7 @@ function tick() {
   // kept the old goal, so /status lied and the next /set-panel re-issued the
   // stale value. Inside the deadband nothing changes.
   const decision = decide(luxTop, luxBot, targetAngle, panel);
+  sampleRatio(decision.ratio);
   const next = decision.angle;
   let moved = false;
   if (autoMode) {
@@ -666,6 +711,7 @@ setSerial(SM_PROTOCOL.serialOnBoot(true, '192.168.4.1'));
 setLight(light.x, light.y, 'window');
 addLog('לולאה עלתה — hold על כשל, moveTo מוחלט, HTTP דרך protocol.js');
 paintBadges();
+paintRatio();
 setInterval(tick, 80);
 tick();
 </script>

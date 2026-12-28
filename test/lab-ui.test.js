@@ -96,6 +96,13 @@ function inlineScript() {
   return html.slice(start + open.length, end);
 }
 
+// The page's own src= list, so a module added to the page is loaded here too.
+function pageLibs() {
+  const libs = [...html.matchAll(/src="\.\.\/(src\/lib\/[\w-]+\.js)"/g)].map((m) => m[1]);
+  assert.ok(libs.length >= 3, 'lab loads its shared modules');
+  return libs;
+}
+
 function loadLabUi() {
   const elements = new Map();
   function getEl(id) {
@@ -161,7 +168,7 @@ function loadLabUi() {
   };
 
   const ctx = vm.createContext({ document, setInterval() { return 0; }, console });
-  for (const lib of ['src/lib/control-params.js', 'src/lib/control.js', 'src/lib/protocol.js']) {
+  for (const lib of pageLibs()) {
     vm.runInContext(fs.readFileSync(path.join(root, lib), 'utf8'), ctx, { filename: lib });
   }
   vm.runInContext(inlineScript(), ctx, { filename: 'lab/index.html' });
@@ -455,4 +462,56 @@ test('lab UI caps the log at 14 rows without spinning on the trim loop', () => {
   for (let i = 0; i < 30; i += 1) get(`addLog('שורה ${i}')`);
   assert.equal(log.children.length, 14);
   assert.equal(getEl('logCount').textContent, '14 הודעות ביומן');
+});
+
+test('lab ratio graph: labelled inline SVG with a dashed threshold line and a caption', () => {
+  assert.match(html, /<svg id="ratioPlot"[^>]*role="img"[^>]*aria-label="גרף יחס החיישנים ב-60 השניות האחרונות"/);
+  assert.match(html, /<line id="ratioThreshold"/);
+  assert.match(html, /#ratioThreshold\{[^}]*stroke-dasharray/);
+  assert.ok(html.includes('יחס עליון/תחתון · קו מקווקו = סף בוהק'));
+});
+
+test('lab ratio graph: one sample every fifth tick, capped at 60 seconds', () => {
+  const { get, getEl } = loadLabUi();
+  // Boot runs one tick; four more make the fifth.
+  assert.equal(get('ratioHistory.length'), 0);
+  for (let i = 0; i < 3; i += 1) get('tick()');
+  assert.equal(get('ratioHistory.length'), 0);
+  get('tick()');
+  assert.equal(get('ratioHistory.length'), 1);
+  assert.equal(get('ratioHistory[0]'), get('glareRatio(lastLux.top, lastLux.bot)'));
+  for (let i = 0; i < 5; i += 1) get('tick()');
+  assert.equal(get('ratioHistory.length'), 2);
+  assert.match(getEl('ratioLines').innerHTML, /^<polyline class="ratio-line" points="[\d.]+,[\d.]+ 600,[\d.]+"\/>$/);
+
+  for (let i = 0; i < 5 * 160; i += 1) get('tick()');
+  assert.equal(get('ratioHistory.length'), 150);
+});
+
+test('lab ratio graph: a dead sensor leaves a gap in the line, not a drop to zero', () => {
+  const { get, getEl } = loadLabUi();
+  const samples = (n) => { for (let i = 0; i < n * 5; i += 1) get('tick()'); };
+  const lines = () => getEl('ratioLines').innerHTML.match(/<polyline /g).length;
+  samples(4);
+  assert.equal(lines(), 1);
+  getEl('failTop').fire('click');
+  samples(3);
+  assert.equal(lines(), 1);
+  assert.equal(get('ratioHistory.at(-1)'), null);
+  getEl('failTop').fire('click');
+  samples(3);
+  assert.equal(lines(), 2, 'the line starts again after the gap');
+  // y = 120 is the bottom of the plot, i.e. a ratio of zero.
+  assert.doesNotMatch(getEl('ratioLines').innerHTML, /,120[ "]/);
+});
+
+test('lab ratio graph: the threshold sits mid-plot until a higher ratio stretches the scale', () => {
+  const { get, getEl } = loadLabUi();
+  assert.equal(getEl('ratioThreshold').getAttribute('y1'), '60');
+  assert.equal(getEl('ratioThreshold').getAttribute('y2'), '60');
+  assert.equal(getEl('ratioThresholdVal').textContent, get('GLARE_THRESHOLD').toFixed(1));
+  get('ratioHistory = [4 * GLARE_THRESHOLD]');
+  get('paintRatio()');
+  assert.equal(getEl('ratioThreshold').getAttribute('y1'), '90');
+  assert.equal(getEl('ratioMaxVal').textContent, (4 * get('GLARE_THRESHOLD')).toFixed(1));
 });

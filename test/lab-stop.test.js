@@ -27,7 +27,7 @@ function fakeEl() {
   return e;
 }
 
-// The page has three src= script tags (params, control, protocol) and one
+// The page has src= script tags for its modules and one
 // inline block. indexOf, not a tag regexp, so CodeQL does not flag it.
 function inlineScript() {
   const open = '<script>';
@@ -38,6 +38,13 @@ function inlineScript() {
   assert.ok(end > start);
   assert.equal(html.indexOf(open, end), -1, 'lab has exactly one inline script');
   return html.slice(start + open.length, end);
+}
+
+// The page's own src= list, so a module added to the page is loaded here too.
+function pageLibs() {
+  const libs = [...html.matchAll(/src="\.\.\/(src\/lib\/[\w-]+\.js)"/g)].map((m) => m[1]);
+  assert.ok(libs.length >= 3, 'lab loads its shared modules');
+  return libs;
 }
 
 function loadLab() {
@@ -51,7 +58,7 @@ function loadLab() {
     querySelectorAll() { return []; },
   };
   const ctx = vm.createContext({ document, setInterval() { return 0; }, console });
-  for (const lib of ['src/lib/control-params.js', 'src/lib/control.js', 'src/lib/protocol.js']) {
+  for (const lib of pageLibs()) {
     vm.runInContext(fs.readFileSync(path.join(root, lib), 'utf8'), ctx, { filename: lib });
   }
   vm.runInContext(inlineScript(), ctx, { filename: 'lab/index.html' });
