@@ -51,6 +51,11 @@ pre.mono{background:#0d1117;border:1px solid #21262d;border-radius:8px;padding:1
 .badge.off{background:#3a1010;color:#f85149}
 .badge.trial{background:#3a2c0a;color:#ffc02e;letter-spacing:0}
 .badge[hidden]{display:none}
+.check{display:flex;align-items:center;gap:10px;min-height:44px;font-size:.85rem;cursor:pointer}
+.check input{width:22px;height:22px;flex:none;accent-color:#58a6ff}
+.times{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.times label.sl{margin-top:4px}
+input[type=time]{width:100%;min-width:0;min-height:44px;background:#0d1117;border:1px solid #30363d;color:#e8e8f0;border-radius:8px;padding:8px 10px;font-family:inherit;font-size:1rem;font-weight:600;color-scheme:dark;direction:ltr}
 .side{display:grid;gap:16px;align-content:start;min-width:0}
 </style>
 </head>
@@ -193,6 +198,25 @@ pre.mono{background:#0d1117;border:1px solid #21262d;border-radius:8px;padding:1
         <button type="button" class="btn" id="calReset">חזרה לערכי הקושחה</button>
       </div>
     </section>
+
+    <section class="card" aria-labelledby="quietTitle">
+      <h2 id="quietTitle">שעות שקט</h2>
+      <p class="hint" style="margin-top:0">הצעה לקושחה. היום אין לוח זמנים בקושחה.</p>
+      <label class="check"><input type="checkbox" role="switch" id="quietOn"> מצב לילה (הצעה)</label>
+      <div class="times">
+        <div>
+          <label class="sl" for="quietStart">התחלה</label>
+          <input type="time" id="quietStart" value="23:00">
+        </div>
+        <div>
+          <label class="sl" for="quietEnd">סיום</label>
+          <input type="time" id="quietEnd" value="07:00">
+        </div>
+      </div>
+      <label class="sl" for="simClock">שעה בהדמיה: <span id="simClockVal">00:00</span></label>
+      <input type="range" id="simClock" min="0" max="1425" step="15" value="0" dir="ltr" aria-valuetext="00:00">
+      <p class="hint" id="quietState" role="status">מצב לילה כבוי. החוק הרגיל פועל.</p>
+    </section>
     </div>
   </div>
 
@@ -270,6 +294,7 @@ pre.mono{background:#0d1117;border:1px solid #21262d;border-radius:8px;padding:1
 <script src="../src/lib/protocol.js"></script>
 <script src="../src/lib/ratio-history.js"></script>
 <script src="../src/lib/lab-params.js"></script>
+<script src="../src/lib/quiet-hours.js"></script>
 <script>
 const PANEL_NAMES  = CONTROL_PARAMS.panelNames;
 const LIMITS = CONTROL_PARAMS.limitsArray;
@@ -300,6 +325,16 @@ let trialLaw = null;
 // Reading window.localStorage itself throws when the browser blocks storage.
 function labStorage() {
   try { return globalThis.localStorage; } catch (_) { return null; }
+}
+
+// Night mode is a proposal: the board has no clock. The simulated hour starts
+// at the device's time, rounded down to a slider step, and then stands still.
+const CLOCK_STEP_MIN = 15;
+let quiet = { ...SM_QUIET.DEFAULTS };
+let simMinute = 0;
+
+function quietNow() {
+  return quiet.on && SM_QUIET.inQuiet(simMinute, SM_QUIET.parseHHMM(quiet.start), SM_QUIET.parseHHMM(quiet.end));
 }
 
 // The graph keeps one ratio sample every 5 ticks: 80 ms × 5 = 0.4 s, so 150
@@ -499,11 +534,17 @@ function tick() {
   // stale value. Inside the deadband nothing changes.
   const decision = decide(luxTop, luxBot, targetAngle, panel);
   sampleRatio(decision.ratio);
-  const next = decision.angle;
+  // Quiet hours replace the auto law only. A manual command turns auto off, so
+  // it still moves the arm, as it would on the board.
+  const night = autoMode && quietNow();
+  const next = night ? 0 : decision.angle;
   let moved = false;
   // The panel's deadband; it equals the firmware constant until the slider moves.
   const DEADBAND_DEG = cal.deadbandDeg;
-  if (autoMode) {
+  if (night) {
+    // One move home, then silence: no deadband, nothing the light does counts.
+    if (targetSteps !== 0) commandMoveTo(0, panel);
+  } else if (autoMode) {
     if (Math.abs(next - targetAngle) > DEADBAND_DEG) {
       commandMoveTo(next, panel);
       moved = true;
@@ -551,18 +592,23 @@ function tick() {
     const label = !autoMode ? 'ידני' : (decision.clamped ? 'CLAMP ' + LIMITS[panel] + '°' : (moved ? 'MOVE' : 'שקט'));
     setMetric('mDec', label, decision.clamped ? 'clamp' : (moved || !autoMode ? '' : 'ok'));
   }
+  if (night) setMetric('mDec', 'שקט (לילה)', 'ok');
   setMetric('mCur', currentAngle.toFixed(1) + '°' + (lieOffset ? ' / מכני ' + visual.toFixed(1) + '°' : ''));
   setMetric('mTgt', targetAngle.toFixed(1) + '° / ' + targetSteps + ' st');
 
-  if (autoMode && decision.hold && tick._wasHold !== true) {
+  if (night) {
+    if (tick._wasNight !== true) addLog('מצב לילה (הצעה): יעד 0°, בלי תזוזות עד ' + quiet.end);
+  } else if (autoMode && decision.hold && tick._wasHold !== true) {
     addLog('כשל חיישן — מחזיק יעד ' + targetAngle.toFixed(1) + '° (calcOptimalAngle מחזיר targetAngle). נאיבי היה מגיע ל־' + naive.toFixed(1) + '°');
   } else if (autoMode && !decision.hold && decision.clamped && tick._wasClamp !== true) {
     addLog('יחס ' + decision.ratio.toFixed(1) + '× — נצמד לגבול ' + PANEL_NAMES[panel] + ' ' + LIMITS[panel] + '°');
   } else if (autoMode && moved && !decision.hold) {
     addLog('יחס ' + decision.ratio.toFixed(2) + '× → יעד ' + next.toFixed(1) + '°  moveTo(' + targetSteps + ')');
   }
-  tick._wasHold = decision.hold;
-  tick._wasClamp = !decision.hold && decision.clamped;
+  // At night neither is reported, so a fault that outlives it is logged in the morning.
+  tick._wasHold = !night && decision.hold;
+  tick._wasClamp = !night && !decision.hold && decision.clamped;
+  tick._wasNight = night;
 }
 
 const svg = document.getElementById('room');
@@ -773,6 +819,45 @@ document.getElementById('calReset').addEventListener('click', () => {
   addLog('כיול בהדמיה: חזרה לערכי הקושחה');
 });
 
+function paintQuiet() {
+  const clock = SM_QUIET.formatHHMM(simMinute);
+  const slider = document.getElementById('simClock');
+  slider.value = String(simMinute);
+  slider.setAttribute('aria-valuetext', clock);
+  document.getElementById('simClockVal').textContent = clock;
+  document.getElementById('quietOn').checked = quiet.on;
+  const text = !quiet.on
+    ? 'מצב לילה כבוי. החוק הרגיל פועל.'
+    : quietNow()
+      ? 'בתוך שעות השקט: במצב אוטו המסך חוזר ל־0° ולא זז.'
+      : 'מחוץ לשעות השקט: החוק הרגיל פועל.';
+  // A status region: write only when the sentence changes, not on every slider step.
+  const state = document.getElementById('quietState');
+  if (state.textContent !== text) state.textContent = text;
+}
+
+function setQuiet(change) {
+  quiet = { ...quiet, ...change };
+  SM_QUIET.save(labStorage(), quiet);
+  paintQuiet();
+}
+
+document.getElementById('quietOn').addEventListener('change', function () {
+  setQuiet({ on: this.checked });
+});
+for (const [id, key] of [['quietStart', 'start'], ['quietEnd', 'end']]) {
+  const field = document.getElementById(id);
+  // A half-typed or cleared time is '': keep the last valid one, and show it again on the way out.
+  field.addEventListener('input', () => {
+    if (SM_QUIET.parseHHMM(field.value) !== null) setQuiet({ [key]: field.value });
+  });
+  field.addEventListener('blur', () => { field.value = quiet[key]; });
+}
+document.getElementById('simClock').addEventListener('input', function () {
+  simMinute = Number(this.value);
+  paintQuiet();
+});
+
 CONTROL_PARAMS.panelNames.forEach((name, i) => {
   const b = document.getElementById('p' + i);
   if (b) b.textContent = name + ' ' + CONTROL_PARAMS.limitsArray[i] + '°';
@@ -782,6 +867,12 @@ setLight(light.x, light.y, 'window');
 addLog('לולאה עלתה — hold על כשל, moveTo מוחלט, HTTP דרך protocol.js');
 paintBadges();
 setCal(SM_LAB_PARAMS.load(labStorage()));
+quiet = SM_QUIET.load(labStorage());
+document.getElementById('quietStart').value = quiet.start;
+document.getElementById('quietEnd').value = quiet.end;
+const deviceTime = new Date();
+simMinute = Math.floor((deviceTime.getHours() * 60 + deviceTime.getMinutes()) / CLOCK_STEP_MIN) * CLOCK_STEP_MIN;
+paintQuiet();
 setInterval(tick, 80);
 tick();
 </script>

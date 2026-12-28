@@ -636,3 +636,122 @@ test('lab calibration: a browser that blocks storage still runs the lab', () => 
   slide(getEl('calGlare'), 2);
   assert.equal(get('cal.glareThreshold'), 2);
 });
+
+// Night mode on at a given simulated hour.
+function nightAt(lab, minute, { start, end } = {}) {
+  const { getEl } = lab;
+  if (start) slide(getEl('quietStart'), start);
+  if (end) slide(getEl('quietEnd'), end);
+  slide(getEl('simClock'), minute);
+  getEl('quietOn').checked = true;
+  getEl('quietOn').fire('change');
+}
+
+// setMetric writes through el.querySelector('b'); hand it one <b> to read back.
+function watchMetric(lab, id) {
+  const b = fakeElement(id + '-b');
+  lab.getEl(id).querySelector = () => b;
+  return b;
+}
+
+const ticks = (lab, n) => { for (let i = 0; i < n; i += 1) lab.get('tick()'); };
+
+test('lab night mode: labelled controls and the fixed line that the firmware has no schedule', () => {
+  assert.match(html, /<label class="check"><input type="checkbox" role="switch" id="quietOn"> מצב לילה \(הצעה\)<\/label>/);
+  assert.match(html, /<label class="sl" for="quietStart">[^<]+<\/label>\s*<input type="time" id="quietStart" value="23:00">/);
+  assert.match(html, /<label class="sl" for="quietEnd">[^<]+<\/label>\s*<input type="time" id="quietEnd" value="07:00">/);
+  assert.match(html, /<label class="sl" for="simClock">שעה בהדמיה: /);
+  assert.match(html, /id="simClock" min="0" max="1425" step="15"/);
+  assert.ok(html.includes('הצעה לקושחה. היום אין לוח זמנים בקושחה.'));
+});
+
+test('lab night mode: off by default, with the simulated hour taken from the device', () => {
+  const lab = loadLabUi();
+  assert.equal(lab.get('quiet.on'), false);
+  assert.equal(lab.get('quietNow()'), false);
+  const minute = lab.get('simMinute');
+  assert.ok(minute >= 0 && minute <= 1425 && minute % 15 === 0, String(minute));
+  assert.equal(lab.getEl('simClock').value, String(minute));
+  assert.equal(lab.getEl('quietStart').value, '23:00');
+  assert.equal(lab.getEl('quietEnd').value, '07:00');
+});
+
+test('lab night mode: inside the window the arm goes to 0 and stays, whatever the light does', () => {
+  const lab = loadLabUi();
+  const dec = watchMetric(lab, 'mDec');
+  lab.preset('direct').fire('click');
+  ticks(lab, 100);
+  assert.ok(lab.get('currentAngle') > 0, 'glare tilts the arm first');
+
+  nightAt(lab, 60);
+  assert.equal(lab.getEl('simClockVal').textContent, '01:00');
+  ticks(lab, 100);
+  assert.equal(dec.textContent, 'שקט (לילה)');
+  assert.equal(lab.get('targetAngle'), 0);
+  assert.equal(lab.get('currentAngle'), 0);
+  for (const key of LIGHT_PRESET_KEYS) {
+    lab.preset(key).fire('click');
+    ticks(lab, 10);
+    assert.equal(lab.get('currentSteps'), 0, key);
+  }
+
+  // A dead sensor at night does not wake it either.
+  lab.getEl('failTop').fire('click');
+  ticks(lab, 5);
+  assert.equal(dec.textContent, 'שקט (לילה)');
+  assert.equal(lab.get('targetSteps'), 0);
+});
+
+test('lab night mode: outside the window, or switched off, the normal law runs', () => {
+  const lab = loadLabUi();
+  const dec = watchMetric(lab, 'mDec');
+  lab.preset('direct').fire('click');
+  nightAt(lab, 60);
+  ticks(lab, 50);
+  assert.equal(lab.get('currentAngle'), 0);
+
+  slide(lab.getEl('simClock'), 7 * 60);
+  ticks(lab, 100);
+  assert.notEqual(dec.textContent, 'שקט (לילה)');
+  assert.ok(lab.get('currentAngle') > 0);
+
+  slide(lab.getEl('simClock'), 60);
+  ticks(lab, 100);
+  assert.equal(lab.get('currentAngle'), 0);
+  lab.getEl('quietOn').checked = false;
+  lab.getEl('quietOn').fire('change');
+  ticks(lab, 100);
+  assert.ok(lab.get('currentAngle') > 0);
+});
+
+test('lab night mode: a manual command still moves the arm, and /stop is not undone', () => {
+  const lab = loadLabUi();
+  const dec = watchMetric(lab, 'mDec');
+  nightAt(lab, 60);
+  lab.getEl('cmd15').fire('click');
+  ticks(lab, 3);
+  assert.equal(dec.textContent, 'ידני');
+  assert.ok(lab.get('currentSteps') > 0);
+  lab.getEl('cmdStop').fire('click');
+  const at = lab.get('currentSteps');
+  ticks(lab, 10);
+  assert.equal(lab.get('currentSteps'), at);
+});
+
+test('lab night mode: settings persist without the simulated hour, and a cleared time keeps the last one', () => {
+  const localStorage = fakeStorage();
+  const first = loadLabUi({ localStorage });
+  nightAt(first, 60, { start: '22:30', end: '06:15' });
+  const saved = { on: true, start: '22:30', end: '06:15' };
+  assert.deepEqual(JSON.parse(localStorage.data.smartmount_lab_quiet_v1), saved);
+
+  slide(first.getEl('quietEnd'), '');
+  assert.deepEqual(JSON.parse(localStorage.data.smartmount_lab_quiet_v1), saved);
+  first.getEl('quietEnd').fire('blur');
+  assert.equal(first.getEl('quietEnd').value, '06:15');
+
+  const second = loadLabUi({ localStorage });
+  assert.equal(second.getEl('quietOn').checked, true);
+  assert.equal(second.getEl('quietStart').value, '22:30');
+  assert.equal(second.getEl('quietEnd').value, '06:15');
+});
