@@ -103,7 +103,7 @@ function pageLibs() {
   return libs;
 }
 
-function loadLabUi() {
+function loadLabUi({ localStorage } = {}) {
   const elements = new Map();
   function getEl(id) {
     if (!elements.has(id)) {
@@ -167,7 +167,7 @@ function loadLabUi() {
     },
   };
 
-  const ctx = vm.createContext({ document, setInterval() { return 0; }, console });
+  const ctx = vm.createContext({ document, localStorage, setInterval() { return 0; }, console });
   for (const lib of pageLibs()) {
     vm.runInContext(fs.readFileSync(path.join(root, lib), 'utf8'), ctx, { filename: lib });
   }
@@ -514,4 +514,125 @@ test('lab ratio graph: the threshold sits mid-plot until a higher ratio stretche
   get('paintRatio()');
   assert.equal(getEl('ratioThreshold').getAttribute('y1'), '90');
   assert.equal(getEl('ratioMaxVal').textContent, (4 * get('GLARE_THRESHOLD')).toFixed(1));
+});
+
+function fakeStorage(initial = {}) {
+  const data = { ...initial };
+  return {
+    data,
+    getItem: (k) => (Object.hasOwn(data, k) ? data[k] : null),
+    setItem: (k, v) => { data[k] = String(v); },
+  };
+}
+
+function slide(el, value) {
+  el.value = String(value);
+  el.fire('input');
+}
+
+const CAL_IDS = { glareThreshold: 'calGlare', gainDegPerRatio: 'calGain', deadbandDeg: 'calDeadband' };
+
+test('lab calibration panel: labelled sliders with the module ranges, firmware values and the fixed note', () => {
+  const { RANGES } = require('../src/lib/lab-params');
+  const params = require('../src/lib/control-params');
+  for (const [key, id] of Object.entries(CAL_IDS)) {
+    const tag = (html.match(new RegExp(`<input type="range" id="${id}"[^>]*>`)) || [])[0];
+    assert.ok(tag, id);
+    const attr = (name) => Number(tag.match(new RegExp(` ${name}="([^"]+)"`))[1]);
+    assert.deepEqual({ min: attr('min'), max: attr('max'), step: attr('step') }, RANGES[key], id);
+    assert.equal(attr('value'), params[key], id);
+    assert.match(tag, /dir="ltr"/);
+    assert.match(html, new RegExp(`<label class="sl" for="${id}">[^<]+<span id="${id}Val">`));
+  }
+  assert.ok(html.includes('>כיול בהדמיה<'));
+  assert.ok(html.includes('הדמיה בלבד. הקושחה עדיין משתמשת בערכים הקבועים.'));
+  assert.match(html, /<button type="button" class="btn" id="calReset">חזרה לערכי הקושחה<\/button>/);
+  assert.match(html, /id="calTag" hidden>שונה מהקושחה</);
+  assert.doesNotMatch(html, /כיול הושלם/);
+});
+
+test('lab calibration: the threshold slider changes the decision for the same light', () => {
+  const { get, getEl, preset } = loadLabUi();
+  preset('direct').fire('click');
+  const angle = () => get('decide(400, 100, 0, 0).angle');
+  const y = () => Number(getEl('ratioThreshold').getAttribute('y1'));
+  assert.equal(angle(), 5);
+  assert.equal(getEl('calTag').hidden, true);
+  assert.equal(getEl('badgeCal').hidden, true);
+
+  slide(getEl('calGlare'), 6);
+  assert.equal(angle(), 0);
+  assert.equal(getEl('calGlareVal').textContent, '6.0');
+  assert.equal(getEl('ratioThresholdVal').textContent, '6.0');
+  assert.equal(getEl('calTag').hidden, false);
+  assert.equal(getEl('badgeCal').hidden, false);
+
+  slide(getEl('calGlare'), 1.5);
+  assert.equal(angle(), 12.5);
+  // With a high ratio on the graph the scale is fixed, so the line itself moves.
+  get('ratioHistory = [12]');
+  slide(getEl('calGlare'), 2);
+  const low = y();
+  slide(getEl('calGlare'), 4);
+  assert.ok(y() < low, 'a higher threshold is drawn higher');
+});
+
+test('lab calibration: the arm follows the sliders in the running loop', () => {
+  const settle = ({ get }) => {
+    for (let i = 0; i < 200; i += 1) get('tick()');
+    return get('targetAngle');
+  };
+  const firmware = loadLabUi();
+  firmware.preset('direct').fire('click');
+  const base = settle(firmware);
+  assert.ok(base > 0);
+
+  const gentle = loadLabUi();
+  gentle.preset('direct').fire('click');
+  slide(gentle.getEl('calGain'), 1);
+  assert.ok(settle(gentle) < base, 'less gain, less tilt');
+
+  // Inside a wide deadband the same small request no longer moves the arm.
+  const still = loadLabUi();
+  still.get('decide = () => ({ angle: 3, hold: false, ratio: 3.6, clamped: false })');
+  slide(still.getEl('calDeadband'), 5);
+  still.get('tick()');
+  assert.equal(still.get('targetSteps'), 0);
+  slide(still.getEl('calDeadband'), 2.5);
+  still.get('tick()');
+  assert.notEqual(still.get('targetSteps'), 0);
+});
+
+test('lab calibration: values persist, load on the next visit, and reset goes back to 3.0 / 5.0 / 1.0', () => {
+  const localStorage = fakeStorage();
+  const first = loadLabUi({ localStorage });
+  slide(first.getEl('calGlare'), 2.2);
+  slide(first.getEl('calGain'), 8);
+  slide(first.getEl('calDeadband'), 2);
+  assert.deepEqual(JSON.parse(localStorage.data.smartmount_lab_params_v1), {
+    glareThreshold: 2.2, gainDegPerRatio: 8, deadbandDeg: 2,
+  });
+
+  const second = loadLabUi({ localStorage });
+  assert.equal(second.getEl('calGlare').value, '2.2');
+  assert.equal(second.getEl('calGainVal').textContent, '8.0°');
+  assert.equal(second.getEl('calTag').hidden, false);
+
+  second.getEl('calReset').fire('click');
+  assert.equal(second.getEl('calGlareVal').textContent, '3.0');
+  assert.equal(second.getEl('calGainVal').textContent, '5.0°');
+  assert.equal(second.getEl('calDeadbandVal').textContent, '1.0°');
+  assert.equal(second.getEl('calDeadband').getAttribute('aria-valuetext'), '1.0°');
+  assert.equal(second.getEl('calTag').hidden, true);
+  assert.equal(second.get('trialLaw'), null);
+  assert.deepEqual(JSON.parse(localStorage.data.smartmount_lab_params_v1), {
+    glareThreshold: 3, gainDegPerRatio: 5, deadbandDeg: 1,
+  });
+});
+
+test('lab calibration: a browser that blocks storage still runs the lab', () => {
+  const blocked = { getItem() { throw new Error('blocked'); }, setItem() { throw new Error('blocked'); } };
+  const { getEl, get } = loadLabUi({ localStorage: blocked });
+  slide(getEl('calGlare'), 2);
+  assert.equal(get('cal.glareThreshold'), 2);
 });

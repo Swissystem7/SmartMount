@@ -49,6 +49,9 @@ pre.mono{background:#0d1117;border:1px solid #21262d;border-radius:8px;padding:1
 .badge{display:inline-block;font-size:.68rem;font-weight:700;border-radius:5px;padding:2px 7px;margin-right:6px}
 .badge.on{background:#1a3a2a;color:#3fb950}
 .badge.off{background:#3a1010;color:#f85149}
+.badge.trial{background:#3a2c0a;color:#ffc02e;letter-spacing:0}
+.badge[hidden]{display:none}
+.side{display:grid;gap:16px;align-content:start;min-width:0}
 </style>
 </head>
 <body>
@@ -141,6 +144,7 @@ pre.mono{background:#0d1117;border:1px solid #21262d;border-radius:8px;padding:1
       <p class="hint" id="roomHint">גררו את השמש, הזיזו בסליידרים, בחרו תרחיש תאורה מוכן, או מקמו אותה במקלדת (חצים). כשל BH1750 מדמה קריאה שלילית — החוק הבטוח מחזיק זווית; הנאיבי מתייחס לחושך ומטה למקסימום.</p>
     </div>
 
+    <div class="side">
     <div class="card">
       <h2>לולאת קושחה</h2>
       <div class="row" role="group" aria-label="סוג פאנל">
@@ -160,6 +164,7 @@ pre.mono{background:#0d1117;border:1px solid #21262d;border-radius:8px;padding:1
         <span class="badge on" id="badgeAuto">auto ON</span>
         <span class="badge on" id="badgeWifi">WiFi UP</span>
         <span class="badge on" id="badgeI2c">I²C OK</span>
+        <span class="badge trial" id="badgeCal" hidden>שונה מהקושחה</span>
       </p>
       <div class="const">
         קבועים מ־<code>config/control-params.json</code> ·
@@ -172,6 +177,22 @@ pre.mono{background:#0d1117;border:1px solid #21262d;border-radius:8px;padding:1
         <button type="button" class="btn" id="clearLog" aria-label="נקה יומן אירועים" style="padding:2px 8px;font-size:.72rem">נקה יומן</button>
       </div>
       <div class="log" id="log" role="log" aria-live="polite" aria-relevant="additions"></div>
+    </div>
+
+    <section class="card" aria-labelledby="calTitle">
+      <h2><span id="calTitle">כיול בהדמיה</span> <span class="badge trial" id="calTag" hidden>שונה מהקושחה</span></h2>
+      <p class="hint" style="margin-top:0">הדמיה בלבד. הקושחה עדיין משתמשת בערכים הקבועים.</p>
+      <label class="sl" for="calGlare">סף בוהק (יחס עליון/תחתון): <span id="calGlareVal">3.0</span></label>
+      <input type="range" id="calGlare" min="1.5" max="6" step="0.1" value="3" dir="ltr" aria-valuetext="3.0">
+      <label class="sl" for="calGain">עוצמת הטיה (מעלות לכל יחידת יחס): <span id="calGainVal">5.0°</span></label>
+      <input type="range" id="calGain" min="1" max="10" step="0.5" value="5" dir="ltr" aria-valuetext="5.0°">
+      <label class="sl" for="calDeadband">אזור מת (לא זז מתחת ל): <span id="calDeadbandVal">1.0°</span></label>
+      <input type="range" id="calDeadband" min="0.5" max="5" step="0.5" value="1" dir="ltr" aria-valuetext="1.0°">
+      <p class="hint">כדי לראות הבדל, בחרו בחדר את התרחיש «מול החיישן».</p>
+      <div class="row" style="margin:12px 0 0">
+        <button type="button" class="btn" id="calReset">חזרה לערכי הקושחה</button>
+      </div>
+    </section>
     </div>
   </div>
 
@@ -248,6 +269,7 @@ pre.mono{background:#0d1117;border:1px solid #21262d;border-radius:8px;padding:1
 <script src="../src/lib/control.js"></script>
 <script src="../src/lib/protocol.js"></script>
 <script src="../src/lib/ratio-history.js"></script>
+<script src="../src/lib/lab-params.js"></script>
 <script>
 const PANEL_NAMES  = CONTROL_PARAMS.panelNames;
 const LIMITS = CONTROL_PARAMS.limitsArray;
@@ -270,6 +292,16 @@ let lastLux = { top: 0, bot: 0 };
 let light = { x: 695, y: 90 };
 let lieOffset = 0;
 
+// Trial thresholds from the calibration panel. trialLaw is null at the firmware
+// values, and then decide() runs the firmware mirror itself.
+let cal = SM_LAB_PARAMS.clampParams(null);
+let trialLaw = null;
+
+// Reading window.localStorage itself throws when the browser blocks storage.
+function labStorage() {
+  try { return globalThis.localStorage; } catch (_) { return null; }
+}
+
 // The graph keeps one ratio sample every 5 ticks: 80 ms × 5 = 0.4 s, so 150
 // samples are the last 60 seconds. null is a failed read and draws as a gap.
 const RATIO_EVERY_TICKS = 5;
@@ -280,16 +312,16 @@ let ratioTicks = 0;
 
 function paintRatio() {
   const seen = ratioHistory.filter((v) => v !== null);
-  const yMax = Math.max(2 * GLARE_THRESHOLD, ...seen);
+  const yMax = Math.max(2 * cal.glareThreshold, ...seen);
   const lines = SM_RATIO_HISTORY.toPolylines(ratioHistory, { ...RATIO_BOX, yMax: yMax, slots: RATIO_SAMPLES });
   document.getElementById('ratioLines').innerHTML = lines.map((points) =>
     // A lone reading between two failures is one point; repeat it so the round cap shows as a dot.
     '<polyline class="ratio-line" points="' + (points.includes(' ') ? points : points + ' ' + points) + '"/>').join('');
-  const y = String(SM_RATIO_HISTORY.thresholdY(GLARE_THRESHOLD, { height: RATIO_BOX.height, yMax: yMax }));
+  const y = String(SM_RATIO_HISTORY.thresholdY(cal.glareThreshold, { height: RATIO_BOX.height, yMax: yMax }));
   const line = document.getElementById('ratioThreshold');
   line.setAttribute('y1', y);
   line.setAttribute('y2', y);
-  document.getElementById('ratioThresholdVal').textContent = GLARE_THRESHOLD.toFixed(1);
+  document.getElementById('ratioThresholdVal').textContent = cal.glareThreshold.toFixed(1);
   document.getElementById('ratioMaxVal').textContent = yMax.toFixed(1);
 }
 
@@ -302,14 +334,16 @@ function sampleRatio(ratio) {
 
 function decide(luxTop, luxBot, heldAngle, panelIdx) {
   const name = PANEL_NAMES[panelIdx];
-  const angle = calcOptimalAngle(luxTop, luxBot, name, heldAngle);
+  const angle = trialLaw
+    ? trialLaw.calcOptimalAngle(luxTop, luxBot, name, heldAngle)
+    : calcOptimalAngle(luxTop, luxBot, name, heldAngle);
   const ratio = glareRatio(luxTop, luxBot);
   const limit = LIMITS[panelIdx];
   return {
     angle: angle,
     hold: ratio === null,
     ratio: ratio,
-    clamped: ratio !== null && angle >= limit && ratio > GLARE_THRESHOLD,
+    clamped: ratio !== null && angle >= limit && ratio > cal.glareThreshold,
   };
 }
 
@@ -326,7 +360,7 @@ function commandMoveTo(deg, panelIdx) {
 function naiveAngle(luxTop, luxBot, panelIdx) {
   const ratio = luxTop / Math.max(luxBot, MIN_LUX);
   const limit = LIMITS[panelIdx];
-  if (ratio > GLARE_THRESHOLD) return Math.min((ratio - GLARE_THRESHOLD) * GAIN_DEG_PER_RATIO, limit);
+  if (ratio > cal.glareThreshold) return Math.min((ratio - cal.glareThreshold) * cal.gainDegPerRatio, limit);
   return 0;
 }
 
@@ -467,6 +501,8 @@ function tick() {
   sampleRatio(decision.ratio);
   const next = decision.angle;
   let moved = false;
+  // The panel's deadband; it equals the firmware constant until the slider moves.
+  const DEADBAND_DEG = cal.deadbandDeg;
   if (autoMode) {
     if (Math.abs(next - targetAngle) > DEADBAND_DEG) {
       commandMoveTo(next, panel);
@@ -511,7 +547,7 @@ function tick() {
   } else {
     setMetric('mTop', luxTop.toFixed(0) + ' lx');
     setMetric('mBot', luxBot.toFixed(0) + ' lx');
-    setMetric('mRatio', decision.ratio.toFixed(2) + '×', decision.ratio > GLARE_THRESHOLD ? 'fail' : 'ok');
+    setMetric('mRatio', decision.ratio.toFixed(2) + '×', decision.ratio > cal.glareThreshold ? 'fail' : 'ok');
     const label = !autoMode ? 'ידני' : (decision.clamped ? 'CLAMP ' + LIMITS[panel] + '°' : (moved ? 'MOVE' : 'שקט'));
     setMetric('mDec', label, decision.clamped ? 'clamp' : (moved || !autoMode ? '' : 'ok'));
   }
@@ -703,6 +739,40 @@ document.getElementById('cmd15').addEventListener('click', function () {
   httpCall('POST', '/set-angle', { deg: '15' });
 });
 
+const CAL_SLIDERS = {
+  glareThreshold: { id: 'calGlare', unit: '' },
+  gainDegPerRatio: { id: 'calGain', unit: '°' },
+  deadbandDeg: { id: 'calDeadband', unit: '°' },
+};
+
+function setCal(params) {
+  cal = SM_LAB_PARAMS.clampParams(params);
+  const firmware = SM_LAB_PARAMS.isDefault(cal);
+  trialLaw = firmware ? null : withParams(cal);
+  for (const [key, { id, unit }] of Object.entries(CAL_SLIDERS)) {
+    const el = document.getElementById(id);
+    const text = cal[key].toFixed(1) + unit;
+    el.value = String(cal[key]);
+    el.setAttribute('aria-valuetext', text);
+    document.getElementById(id + 'Val').textContent = text;
+  }
+  document.getElementById('calTag').hidden = firmware;
+  document.getElementById('badgeCal').hidden = firmware;
+  paintRatio();
+}
+
+for (const [key, { id }] of Object.entries(CAL_SLIDERS)) {
+  document.getElementById(id).addEventListener('input', function () {
+    setCal({ ...cal, [key]: Number(this.value) });
+    SM_LAB_PARAMS.save(labStorage(), cal);
+  });
+}
+document.getElementById('calReset').addEventListener('click', () => {
+  setCal(null);
+  SM_LAB_PARAMS.save(labStorage(), cal);
+  addLog('כיול בהדמיה: חזרה לערכי הקושחה');
+});
+
 CONTROL_PARAMS.panelNames.forEach((name, i) => {
   const b = document.getElementById('p' + i);
   if (b) b.textContent = name + ' ' + CONTROL_PARAMS.limitsArray[i] + '°';
@@ -711,7 +781,7 @@ setSerial(SM_PROTOCOL.serialOnBoot(true, '192.168.4.1'));
 setLight(light.x, light.y, 'window');
 addLog('לולאה עלתה — hold על כשל, moveTo מוחלט, HTTP דרך protocol.js');
 paintBadges();
-paintRatio();
+setCal(SM_LAB_PARAMS.load(labStorage()));
 setInterval(tick, 80);
 tick();
 </script>
