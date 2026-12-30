@@ -29,6 +29,11 @@
 .log div{background:#0d1117;border:1px solid #21262d;border-radius:7px;padding:6px 9px;font-size:.75rem;color:#c9d1d9}
 .legend{display:flex;flex-wrap:wrap;gap:12px;margin-top:10px;font-size:.75rem;color:var(--muted)}
 .legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-left:5px;vertical-align:middle}
+.ratio{margin-top:14px}
+#ratioPlot{width:100%;height:120px;display:block;background:#0d1117;border-radius:10px;border:1px solid #21262d}
+.ratio-line{fill:none;stroke:#58a6ff;stroke-width:2.5;stroke-linejoin:round;stroke-linecap:round;vector-effect:non-scaling-stroke}
+#ratioThreshold{stroke:#f85149;stroke-width:1.5;stroke-dasharray:6 5;vector-effect:non-scaling-stroke}
+.ratio-axis{display:flex;justify-content:space-between;gap:12px;direction:ltr;margin-top:4px;font-size:.75rem;color:var(--muted)}
 .hint{font-size:.78rem;color:var(--muted);margin-top:8px;line-height:1.5}
 label.sl{display:block;font-size:.78rem;color:var(--muted);margin:10px 0 6px}
 input[type=range]{width:100%;accent-color:#58a6ff;direction:ltr}
@@ -44,6 +49,19 @@ pre.mono{background:#0d1117;border:1px solid #21262d;border-radius:8px;padding:1
 .badge{display:inline-block;font-size:.68rem;font-weight:700;border-radius:5px;padding:2px 7px;margin-right:6px}
 .badge.on{background:#1a3a2a;color:#3fb950}
 .badge.off{background:#3a1010;color:#f85149}
+.badge.trial{background:#3a2c0a;color:#ffc02e;letter-spacing:0}
+.badge[hidden]{display:none}
+.check{display:flex;align-items:center;gap:10px;min-height:44px;font-size:.85rem;cursor:pointer}
+.check input{width:22px;height:22px;flex:none;accent-color:#58a6ff}
+.times{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.times label.sl{margin-top:4px}
+input[type=time]{width:100%;min-width:0;min-height:44px;background:#0d1117;border:1px solid #30363d;color:#e8e8f0;border-radius:8px;padding:8px 10px;font-family:inherit;font-size:1rem;font-weight:600;color-scheme:dark;direction:ltr}
+.side{display:grid;gap:16px;align-content:start;min-width:0}
+/* On a wide screen the room stays in view while the cards beside it are changed. */
+@media(min-width:861px) and (min-height:760px){.grid{align-items:start}.stay{position:sticky;top:12px}}
+.cal-live{background:#0d1117;border:1px solid #21262d;border-radius:8px;padding:10px 12px;margin:14px 0 0;font-size:.85rem;line-height:1.6;font-variant-numeric:tabular-nums}
+.cal-live b{font-size:1.05rem}
+.cal-live strong{color:#ffc02e}
 </style>
 </head>
 <body>
@@ -72,7 +90,7 @@ pre.mono{background:#0d1117;border:1px solid #21262d;border-radius:8px;padding:1
   <p class="lead">גררו את מקור האור. הלולאה מריצה את חוק ההחלטה של הקושחה. מתחת — קונסולת תקלות: הורגים חיישן, מנתקים WiFi, או שולחים זווית מעל הגבול, ורואים מה הקושחה עושה במקום להתרסק.</p>
 
   <div class="grid">
-    <div class="card">
+    <div class="card stay">
       <h2>חדר וירטואלי</h2>
       <svg id="room" viewBox="0 0 800 420" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="roomTitle" aria-describedby="roomHint">
         <title id="roomTitle">חדר עם מסך, שני חיישנים ומקור אור ניתן לגרירה</title>
@@ -115,6 +133,14 @@ pre.mono{background:#0d1117;border:1px solid #21262d;border-radius:8px;padding:1
         <span><i style="background:#58a6ff"></i>חיישן תחתון (0x5C)</span>
         <span><i style="background:#f85149"></i>צל נאיבי (כשל → מקסימום)</span>
       </div>
+      <div class="ratio">
+        <svg id="ratioPlot" viewBox="0 0 600 120" preserveAspectRatio="none" role="img" aria-label="גרף יחס החיישנים ב-60 השניות האחרונות" dir="ltr">
+          <g id="ratioLines"></g>
+          <line id="ratioThreshold" x1="0" y1="60" x2="600" y2="60"/>
+        </svg>
+        <div class="ratio-axis"><span dir="rtl">לפני 60 שניות</span><span dir="rtl">עכשיו</span></div>
+        <p class="hint">יחס עליון/תחתון · קו מקווקו = סף בוהק (<span id="ratioThresholdVal">3.0</span>). ראש הגרף = <span id="ratioMaxVal">6.0</span>. רווח בקו = חיישן שלא החזיר קריאה.</p>
+      </div>
       <div class="row" role="group" aria-label="תרחישי תאורה בחדר" id="lightPresets" style="margin-top:12px">
         <button type="button" class="btn on" data-preset="window" aria-pressed="true">אור בחלון (בוהק)</button>
         <button type="button" class="btn" data-preset="overhead" aria-pressed="false">מנורת תקרה</button>
@@ -128,6 +154,7 @@ pre.mono{background:#0d1117;border:1px solid #21262d;border-radius:8px;padding:1
       <p class="hint" id="roomHint">גררו את השמש, הזיזו בסליידרים, בחרו תרחיש תאורה מוכן, או מקמו אותה במקלדת (חצים). כשל BH1750 מדמה קריאה שלילית — החוק הבטוח מחזיק זווית; הנאיבי מתייחס לחושך ומטה למקסימום.</p>
     </div>
 
+    <div class="side">
     <div class="card">
       <h2>לולאת קושחה</h2>
       <div class="row" role="group" aria-label="סוג פאנל">
@@ -147,6 +174,7 @@ pre.mono{background:#0d1117;border:1px solid #21262d;border-radius:8px;padding:1
         <span class="badge on" id="badgeAuto">auto ON</span>
         <span class="badge on" id="badgeWifi">WiFi UP</span>
         <span class="badge on" id="badgeI2c">I²C OK</span>
+        <span class="badge trial" id="badgeCal" hidden>שונה מהקושחה</span>
       </p>
       <div class="const">
         קבועים מ־<code>config/control-params.json</code> ·
@@ -159,6 +187,42 @@ pre.mono{background:#0d1117;border:1px solid #21262d;border-radius:8px;padding:1
         <button type="button" class="btn" id="clearLog" aria-label="נקה יומן אירועים" style="padding:2px 8px;font-size:.72rem">נקה יומן</button>
       </div>
       <div class="log" id="log" role="log" aria-live="polite" aria-relevant="additions"></div>
+    </div>
+
+    <section class="card" aria-labelledby="calTitle">
+      <h2><span id="calTitle">כיול בהדמיה</span> <span class="badge trial" id="calTag" hidden>שונה מהקושחה</span></h2>
+      <p class="hint" style="margin-top:0">הדמיה בלבד. הקושחה עדיין משתמשת בערכים הקבועים.</p>
+      <label class="sl" for="calGlare">סף בוהק (יחס עליון/תחתון): <span id="calGlareVal">3.0</span></label>
+      <input type="range" id="calGlare" min="1.5" max="6" step="0.1" value="3" dir="ltr" aria-valuetext="3.0">
+      <label class="sl" for="calGain">עוצמת הטיה (מעלות לכל יחידת יחס): <span id="calGainVal">5.0°</span></label>
+      <input type="range" id="calGain" min="1" max="10" step="0.5" value="5" dir="ltr" aria-valuetext="5.0°">
+      <label class="sl" for="calDeadband">אזור מת (לא זז מתחת ל): <span id="calDeadbandVal">1.0°</span></label>
+      <input type="range" id="calDeadband" min="0.5" max="5" step="0.5" value="1" dir="ltr" aria-valuetext="1.0°">
+      <p class="cal-live" id="calLive"></p>
+      <div class="row" style="margin:12px 0 0">
+        <button type="button" class="btn" id="calDirect">אור מול החיישן</button>
+        <button type="button" class="btn" id="calReset">חזרה לערכי הקושחה</button>
+      </div>
+    </section>
+
+    <section class="card" aria-labelledby="quietTitle">
+      <h2 id="quietTitle">שעות שקט</h2>
+      <p class="hint" style="margin-top:0">הצעה לקושחה. היום אין לוח זמנים בקושחה.</p>
+      <label class="check"><input type="checkbox" role="switch" id="quietOn"> מצב לילה (הצעה)</label>
+      <div class="times">
+        <div>
+          <label class="sl" for="quietStart">התחלה</label>
+          <input type="time" id="quietStart" value="23:00">
+        </div>
+        <div>
+          <label class="sl" for="quietEnd">סיום</label>
+          <input type="time" id="quietEnd" value="07:00">
+        </div>
+      </div>
+      <label class="sl" for="simClock">שעה בהדמיה: <span id="simClockVal">00:00</span></label>
+      <input type="range" id="simClock" min="0" max="1425" step="15" value="0" dir="ltr" aria-valuetext="00:00">
+      <p class="hint" id="quietState" role="status">מצב לילה כבוי. החוק הרגיל פועל.</p>
+    </section>
     </div>
   </div>
 
@@ -234,6 +298,9 @@ pre.mono{background:#0d1117;border:1px solid #21262d;border-radius:8px;padding:1
 <script src="../src/lib/control-params.js"></script>
 <script src="../src/lib/control.js"></script>
 <script src="../src/lib/protocol.js"></script>
+<script src="../src/lib/ratio-history.js"></script>
+<script src="../src/lib/lab-params.js"></script>
+<script src="../src/lib/quiet-hours.js"></script>
 <script>
 const PANEL_NAMES  = CONTROL_PARAMS.panelNames;
 const LIMITS = CONTROL_PARAMS.limitsArray;
@@ -256,16 +323,68 @@ let lastLux = { top: 0, bot: 0 };
 let light = { x: 695, y: 90 };
 let lieOffset = 0;
 
+// Trial thresholds from the calibration panel. trialLaw is null at the firmware
+// values, and then decide() runs the firmware mirror itself.
+let cal = SM_LAB_PARAMS.clampParams(null);
+let trialLaw = null;
+
+// Reading window.localStorage itself throws when the browser blocks storage.
+function labStorage() {
+  try { return globalThis.localStorage; } catch (_) { return null; }
+}
+
+// Night mode is a proposal: the board has no clock. The simulated hour starts
+// at the device's time, rounded down to a slider step, and then stands still.
+const CLOCK_STEP_MIN = 15;
+let quiet = { ...SM_QUIET.DEFAULTS };
+let simMinute = 0;
+
+function quietNow() {
+  return quiet.on && SM_QUIET.inQuiet(simMinute, SM_QUIET.parseHHMM(quiet.start), SM_QUIET.parseHHMM(quiet.end));
+}
+
+// The graph keeps one ratio sample every 5 ticks: 80 ms × 5 = 0.4 s, so 150
+// samples are the last 60 seconds. null is a failed read and draws as a gap.
+const RATIO_EVERY_TICKS = 5;
+const RATIO_SAMPLES = 150;
+const RATIO_BOX = { width: 600, height: 120 };
+let ratioHistory = [];
+let ratioTicks = 0;
+
+function paintRatio() {
+  const seen = ratioHistory.filter((v) => v !== null);
+  const yMax = Math.max(2 * cal.glareThreshold, ...seen);
+  const lines = SM_RATIO_HISTORY.toPolylines(ratioHistory, { ...RATIO_BOX, yMax: yMax, slots: RATIO_SAMPLES });
+  document.getElementById('ratioLines').innerHTML = lines.map((points) =>
+    // A lone reading between two failures is one point; repeat it so the round cap shows as a dot.
+    '<polyline class="ratio-line" points="' + (points.includes(' ') ? points : points + ' ' + points) + '"/>').join('');
+  const y = String(SM_RATIO_HISTORY.thresholdY(cal.glareThreshold, { height: RATIO_BOX.height, yMax: yMax }));
+  const line = document.getElementById('ratioThreshold');
+  line.setAttribute('y1', y);
+  line.setAttribute('y2', y);
+  document.getElementById('ratioThresholdVal').textContent = cal.glareThreshold.toFixed(1);
+  document.getElementById('ratioMaxVal').textContent = yMax.toFixed(1);
+}
+
+function sampleRatio(ratio) {
+  ratioTicks += 1;
+  if (ratioTicks % RATIO_EVERY_TICKS !== 0) return;
+  ratioHistory = SM_RATIO_HISTORY.pushSample(ratioHistory, ratio, RATIO_SAMPLES);
+  paintRatio();
+}
+
 function decide(luxTop, luxBot, heldAngle, panelIdx) {
   const name = PANEL_NAMES[panelIdx];
-  const angle = calcOptimalAngle(luxTop, luxBot, name, heldAngle);
+  const angle = trialLaw
+    ? trialLaw.calcOptimalAngle(luxTop, luxBot, name, heldAngle)
+    : calcOptimalAngle(luxTop, luxBot, name, heldAngle);
   const ratio = glareRatio(luxTop, luxBot);
   const limit = LIMITS[panelIdx];
   return {
     angle: angle,
     hold: ratio === null,
     ratio: ratio,
-    clamped: ratio !== null && angle >= limit && ratio > GLARE_THRESHOLD,
+    clamped: ratio !== null && angle >= limit && ratio > cal.glareThreshold,
   };
 }
 
@@ -282,7 +401,7 @@ function commandMoveTo(deg, panelIdx) {
 function naiveAngle(luxTop, luxBot, panelIdx) {
   const ratio = luxTop / Math.max(luxBot, MIN_LUX);
   const limit = LIMITS[panelIdx];
-  if (ratio > GLARE_THRESHOLD) return Math.min((ratio - GLARE_THRESHOLD) * GAIN_DEG_PER_RATIO, limit);
+  if (ratio > cal.glareThreshold) return Math.min((ratio - cal.glareThreshold) * cal.gainDegPerRatio, limit);
   return 0;
 }
 
@@ -420,14 +539,26 @@ function tick() {
   // kept the old goal, so /status lied and the next /set-panel re-issued the
   // stale value. Inside the deadband nothing changes.
   const decision = decide(luxTop, luxBot, targetAngle, panel);
-  const next = decision.angle;
+  sampleRatio(decision.ratio);
+  // Quiet hours replace the auto law only. A manual command turns auto off, so
+  // it still moves the arm, as it would on the board.
+  const night = autoMode && quietNow();
+  const next = night ? 0 : decision.angle;
   let moved = false;
-  if (autoMode) {
+  // The panel's deadband; it equals the firmware constant until the slider moves.
+  const DEADBAND_DEG = cal.deadbandDeg;
+  if (night) {
+    // One move home, then silence: no deadband, nothing the light does counts.
+    if (targetSteps !== 0) commandMoveTo(0, panel);
+  } else if (autoMode) {
     if (Math.abs(next - targetAngle) > DEADBAND_DEG) {
       commandMoveTo(next, panel);
       moved = true;
     }
   }
+
+  recentMoves = [...recentMoves, moved].slice(-24);
+  paintCalLive(decision);
 
   if (currentSteps !== targetSteps) {
     const dir = Math.sign(targetSteps - currentSteps);
@@ -466,22 +597,27 @@ function tick() {
   } else {
     setMetric('mTop', luxTop.toFixed(0) + ' lx');
     setMetric('mBot', luxBot.toFixed(0) + ' lx');
-    setMetric('mRatio', decision.ratio.toFixed(2) + '×', decision.ratio > GLARE_THRESHOLD ? 'fail' : 'ok');
+    setMetric('mRatio', decision.ratio.toFixed(2) + '×', decision.ratio > cal.glareThreshold ? 'fail' : 'ok');
     const label = !autoMode ? 'ידני' : (decision.clamped ? 'CLAMP ' + LIMITS[panel] + '°' : (moved ? 'MOVE' : 'שקט'));
     setMetric('mDec', label, decision.clamped ? 'clamp' : (moved || !autoMode ? '' : 'ok'));
   }
+  if (night) setMetric('mDec', 'שקט (לילה)', 'ok');
   setMetric('mCur', currentAngle.toFixed(1) + '°' + (lieOffset ? ' / מכני ' + visual.toFixed(1) + '°' : ''));
   setMetric('mTgt', targetAngle.toFixed(1) + '° / ' + targetSteps + ' st');
 
-  if (autoMode && decision.hold && tick._wasHold !== true) {
+  if (night) {
+    if (tick._wasNight !== true) addLog('מצב לילה (הצעה): יעד 0°, בלי תזוזות עד ' + quiet.end);
+  } else if (autoMode && decision.hold && tick._wasHold !== true) {
     addLog('כשל חיישן — מחזיק יעד ' + targetAngle.toFixed(1) + '° (calcOptimalAngle מחזיר targetAngle). נאיבי היה מגיע ל־' + naive.toFixed(1) + '°');
   } else if (autoMode && !decision.hold && decision.clamped && tick._wasClamp !== true) {
     addLog('יחס ' + decision.ratio.toFixed(1) + '× — נצמד לגבול ' + PANEL_NAMES[panel] + ' ' + LIMITS[panel] + '°');
   } else if (autoMode && moved && !decision.hold) {
     addLog('יחס ' + decision.ratio.toFixed(2) + '× → יעד ' + next.toFixed(1) + '°  moveTo(' + targetSteps + ')');
   }
-  tick._wasHold = decision.hold;
-  tick._wasClamp = !decision.hold && decision.clamped;
+  // At night neither is reported, so a fault that outlives it is logged in the morning.
+  tick._wasHold = !night && decision.hold;
+  tick._wasClamp = !night && !decision.hold && decision.clamped;
+  tick._wasNight = night;
 }
 
 const svg = document.getElementById('room');
@@ -658,6 +794,102 @@ document.getElementById('cmd15').addEventListener('click', function () {
   httpCall('POST', '/set-angle', { deg: '15' });
 });
 
+// What the sliders do to the arm, in the calibration card itself: on a phone the room is off screen there.
+// Recent ticks, true where the arm got a new target. Many in a row means it never settles: the tilt itself
+// changes what the sensors see.
+let recentMoves = [];
+function paintCalLive(decision) {
+  const box = document.getElementById('calLive');
+  let html;
+  if (decision.hold) html = 'אחד החיישנים לא מחזיר קריאה, אז אין זווית להשוות.';
+  else {
+    const held = targetAngle;
+    const firmware = calcOptimalAngle(lastLux.top, lastLux.bot, PANEL_NAMES[panel], held);
+    html = 'באור הנוכחי: הטיה של <b>' + decision.angle.toFixed(1) + '°</b> עם הערכים כאן, ו־<b>' + firmware.toFixed(1) + '°</b> עם ערכי הקושחה.' +
+      (decision.angle === 0 && firmware === 0 ? ' אין בוהק, אז המסך נשאר ישר.' : '') +
+      (recentMoves.filter(Boolean).length >= 8 ? ' <strong>הזרוע מתנדנדת ולא נרגעת</strong>: כל הטיה משנה את מה שהחיישנים רואים. נסו עוצמת הטיה נמוכה יותר או אזור מת גדול יותר.' : '');
+  }
+  if (box.dataset.shown !== html) { box.innerHTML = html; box.dataset.shown = html; }
+}
+
+const CAL_SLIDERS = {
+  glareThreshold: { id: 'calGlare', unit: '' },
+  gainDegPerRatio: { id: 'calGain', unit: '°' },
+  deadbandDeg: { id: 'calDeadband', unit: '°' },
+};
+
+function setCal(params) {
+  cal = SM_LAB_PARAMS.clampParams(params);
+  const firmware = SM_LAB_PARAMS.isDefault(cal);
+  trialLaw = firmware ? null : withParams(cal);
+  for (const [key, { id, unit }] of Object.entries(CAL_SLIDERS)) {
+    const el = document.getElementById(id);
+    const text = cal[key].toFixed(1) + unit;
+    el.value = String(cal[key]);
+    el.setAttribute('aria-valuetext', text);
+    document.getElementById(id + 'Val').textContent = text;
+  }
+  document.getElementById('calTag').hidden = firmware;
+  document.getElementById('badgeCal').hidden = firmware;
+  paintRatio();
+}
+
+for (const [key, { id }] of Object.entries(CAL_SLIDERS)) {
+  document.getElementById(id).addEventListener('input', function () {
+    setCal({ ...cal, [key]: Number(this.value) });
+    SM_LAB_PARAMS.save(labStorage(), cal);
+  });
+}
+document.getElementById('calDirect').addEventListener('click', () => {
+  const p = LIGHT_PRESETS.direct;
+  setLight(p.x, p.y, 'direct');
+  addLog('תרחיש תאורה: ' + p.label + ' (' + p.x + ', ' + p.y + ')');
+});
+document.getElementById('calReset').addEventListener('click', () => {
+  setCal(null);
+  SM_LAB_PARAMS.save(labStorage(), cal);
+  addLog('כיול בהדמיה: חזרה לערכי הקושחה');
+});
+
+function paintQuiet() {
+  const clock = SM_QUIET.formatHHMM(simMinute);
+  const slider = document.getElementById('simClock');
+  slider.value = String(simMinute);
+  slider.setAttribute('aria-valuetext', clock);
+  document.getElementById('simClockVal').textContent = clock;
+  document.getElementById('quietOn').checked = quiet.on;
+  const text = !quiet.on
+    ? 'מצב לילה כבוי. החוק הרגיל פועל.'
+    : quietNow()
+      ? 'בתוך שעות השקט: במצב אוטו המסך חוזר ל־0° ולא זז.'
+      : 'מחוץ לשעות השקט: החוק הרגיל פועל.';
+  // A status region: write only when the sentence changes, not on every slider step.
+  const state = document.getElementById('quietState');
+  if (state.textContent !== text) state.textContent = text;
+}
+
+function setQuiet(change) {
+  quiet = { ...quiet, ...change };
+  SM_QUIET.save(labStorage(), quiet);
+  paintQuiet();
+}
+
+document.getElementById('quietOn').addEventListener('change', function () {
+  setQuiet({ on: this.checked });
+});
+for (const [id, key] of [['quietStart', 'start'], ['quietEnd', 'end']]) {
+  const field = document.getElementById(id);
+  // A half-typed or cleared time is '': keep the last valid one, and show it again on the way out.
+  field.addEventListener('input', () => {
+    if (SM_QUIET.parseHHMM(field.value) !== null) setQuiet({ [key]: field.value });
+  });
+  field.addEventListener('blur', () => { field.value = quiet[key]; });
+}
+document.getElementById('simClock').addEventListener('input', function () {
+  simMinute = Number(this.value);
+  paintQuiet();
+});
+
 CONTROL_PARAMS.panelNames.forEach((name, i) => {
   const b = document.getElementById('p' + i);
   if (b) b.textContent = name + ' ' + CONTROL_PARAMS.limitsArray[i] + '°';
@@ -666,6 +898,13 @@ setSerial(SM_PROTOCOL.serialOnBoot(true, '192.168.4.1'));
 setLight(light.x, light.y, 'window');
 addLog('לולאה עלתה — hold על כשל, moveTo מוחלט, HTTP דרך protocol.js');
 paintBadges();
+setCal(SM_LAB_PARAMS.load(labStorage()));
+quiet = SM_QUIET.load(labStorage());
+document.getElementById('quietStart').value = quiet.start;
+document.getElementById('quietEnd').value = quiet.end;
+const deviceTime = new Date();
+simMinute = Math.floor((deviceTime.getHours() * 60 + deviceTime.getMinutes()) / CLOCK_STEP_MIN) * CLOCK_STEP_MIN;
+paintQuiet();
 setInterval(tick, 80);
 tick();
 </script>

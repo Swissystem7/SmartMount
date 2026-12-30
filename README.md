@@ -22,7 +22,7 @@ SmartMount is a **portfolio piece, not a product** (market verdict: PARK). It is
 | [בית](https://swissystem7.github.io/SmartMount/) | חדר חי: גוררים את השמש והמסך נוטה (חוק הבקרה המשותף), ארבע תקלות (`#break`), והזרוע מול משקל המסך (`#arm`). הדמיה בדפדפן, לא מדידה |
 | [התיק בקצרה](https://swissystem7.github.io/SmartMount/about.html) | 30 שניות: מה זה, PARK, מה לא נבדק (עמוד הבית הקודם) |
 | [מקרה הנדסי](https://swissystem7.github.io/SmartMount/case/) | תיק למגייסים: באגי בטיחות, FSM, פשרות. הקושחה לא רצה על לוח |
-| [מעבדה הנדסית](https://swissystem7.github.io/SmartMount/lab/) | חדר וירטואלי + קונסולת תקלות (חיישן / WiFi / גבול פאנל) על חוק `smart_mount.ino` |
+| [מעבדה הנדסית](https://swissystem7.github.io/SmartMount/lab/) | חדר וירטואלי + קונסולת תקלות (חיישן / WiFi / גבול פאנל) על חוק `smart_mount.ino`. גרף חי של יחס החיישנים בדקה האחרונה מול סף הבוהק; חיישן שנכשל משאיר רווח בקו. כיול בהדמיה: שלושה סליידרים לספים, בלי לגעת בערכי הקושחה. מצב לילה (שעות שקט) הוא הצעה שקיימת רק במעבדה, לא בקושחה |
 | [מפרט בנייה](https://swissystem7.github.io/SmartMount/spec/) | BOM כנה, מחשבון מומנט מול NEMA17, חיווט SVG |
 | [גאומטריית בוהק](https://swissystem7.github.io/SmartMount/geometry/) | חוק ההחזרה + למה יחס lux אינו בהירות לצופה |
 | [חוזה API](https://swissystem7.github.io/SmartMount/protocol/) | חמישה נתיבי HTTP + Serial 115200 — בדיוק מה שבקושחה |

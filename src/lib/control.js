@@ -25,7 +25,6 @@
   const GLARE_THRESHOLD = P.glareThreshold;
   const GAIN_DEG_PER_RATIO = P.gainDegPerRatio;
   const DEADBAND_DEG = P.deadbandDeg;
-  const MIN_LUX = P.minLux;
 
   // Labels for one cooperative loop() pass — shared with timing.loopPhases ids.
   const LOOP_PHASE_LABELS = Object.freeze({
@@ -46,17 +45,6 @@
     if (phaseId === 'law' || phaseId === 'moveTo') return 'control';
     if (phaseId === 'motor') return 'moving';
     return 'busy';
-  }
-
-  function glareRatio(luxTop, luxBot) {
-    if (!Number.isFinite(luxTop) || !Number.isFinite(luxBot)) return null;
-    // A BH1750 reports a negative value when a read fails; treat that as
-    // "no reading" rather than as darkness, which would look like glare.
-    if (luxTop < 0 || luxBot < 0) return null;
-    // Both sensors at zero lux is absolute darkness, not "infinite glare" via
-    // MIN_LUX — callers must not treat 0/1 as a meaningful ratio.
-    if (luxTop === 0 && luxBot === 0) return null;
-    return luxTop / Math.max(luxBot, MIN_LUX);
   }
 
   function getPanelLimit(panel, customLimit) {
@@ -87,28 +75,6 @@
       : undefined;
     const limit = typeof own === 'number' && Number.isFinite(own) ? own : undefined;
     return { panel, limit };
-  }
-
-  function calcOptimalAngle(luxTop, luxBot, panel = 'LED', targetAngle = 0, customLimit) {
-    const { panel: panelType, limit } = getPanelLimit(panel, customLimit);
-    if (limit === undefined) throw new Error('unknown panel type: ' + panelType);
-
-    const ratio = glareRatio(luxTop, luxBot);
-    // Firmware returns targetAngle — the commanded target — on a failed BH1750
-    // read (hold, never slam). Mid-move currentAngle lags the target, and
-    // returning it would make loop() reverse the stepper under load (#41).
-    if (ratio === null) {
-      if (luxTop === 0 && luxBot === 0) return 0;
-      return targetAngle;
-    }
-    if (ratio <= GLARE_THRESHOLD) return 0;
-
-    return Math.min((ratio - GLARE_THRESHOLD) * GAIN_DEG_PER_RATIO, limit);
-  }
-
-  // The mount only moves when the correction is worth the noise and wear.
-  function shouldMove(currentAngle, targetAngle) {
-    return Math.abs(targetAngle - currentAngle) > DEADBAND_DEG;
   }
 
   function clampToPanel(angle, panel = 'LED', customLimit) {
@@ -171,25 +137,78 @@
     return true;
   }
 
-  // One auto-loop decision: law + deadband + step quantisation. Non-finite lux
-  // (noise, parse glitches, failed reads surfaced as Inf/NaN) must not move the
-  // mount or propagate bad angles — mirror calcOptimalAngle's isnan/isinf guard.
-  function compute({ luxTop, luxBot, panel = 'LED', targetAngle = 0 }) {
-    if (!Number.isFinite(luxTop) || !Number.isFinite(luxBot)) {
-      return { error: true, move: false, angle: 0, targetAngle, steps: 0 };
+  // The control law over one set of thresholds. The firmware has exactly one
+  // set, so the exports below are this law over CONTROL_PARAMS; withParams()
+  // runs the same code over other values, for a simulation only.
+  function bindLaw({ glareThreshold, gainDegPerRatio, deadbandDeg, minLux }) {
+    function glareRatio(luxTop, luxBot) {
+      if (!Number.isFinite(luxTop) || !Number.isFinite(luxBot)) return null;
+      // A BH1750 reports a negative value when a read fails; treat that as
+      // "no reading" rather than as darkness, which would look like glare.
+      if (luxTop < 0 || luxBot < 0) return null;
+      // Both sensors at zero lux is absolute darkness, not "infinite glare" via
+      // MIN_LUX — callers must not treat 0/1 as a meaningful ratio.
+      if (luxTop === 0 && luxBot === 0) return null;
+      return luxTop / Math.max(luxBot, minLux);
     }
-    const next = calcOptimalAngle(luxTop, luxBot, panel, targetAngle);
-    if (!shouldMove(targetAngle, next)) {
-      return { error: false, move: false, angle: next, targetAngle, steps: 0 };
+
+    function calcOptimalAngle(luxTop, luxBot, panel = 'LED', targetAngle = 0, customLimit) {
+      const { panel: panelType, limit } = getPanelLimit(panel, customLimit);
+      if (limit === undefined) throw new Error('unknown panel type: ' + panelType);
+
+      const ratio = glareRatio(luxTop, luxBot);
+      // Firmware returns targetAngle — the commanded target — on a failed BH1750
+      // read (hold, never slam). Mid-move currentAngle lags the target, and
+      // returning it would make loop() reverse the stepper under load (#41).
+      if (ratio === null) {
+        if (luxTop === 0 && luxBot === 0) return 0;
+        return targetAngle;
+      }
+      if (ratio <= glareThreshold) return 0;
+
+      return Math.min((ratio - glareThreshold) * gainDegPerRatio, limit);
     }
-    const moved = moveToAngle(next, panel);
-    return {
-      error: false,
-      move: true,
-      angle: moved.clamped,
-      targetAngle: moved.target,
-      steps: moved.steps,
-    };
+
+    // The mount only moves when the correction is worth the noise and wear.
+    function shouldMove(currentAngle, targetAngle) {
+      return Math.abs(targetAngle - currentAngle) > deadbandDeg;
+    }
+
+    // One auto-loop decision: law + deadband + step quantisation. Non-finite lux
+    // (noise, parse glitches, failed reads surfaced as Inf/NaN) must not move the
+    // mount or propagate bad angles — mirror calcOptimalAngle's isnan/isinf guard.
+    function compute({ luxTop, luxBot, panel = 'LED', targetAngle = 0 }) {
+      if (!Number.isFinite(luxTop) || !Number.isFinite(luxBot)) {
+        return { error: true, move: false, angle: 0, targetAngle, steps: 0 };
+      }
+      const next = calcOptimalAngle(luxTop, luxBot, panel, targetAngle);
+      if (!shouldMove(targetAngle, next)) {
+        return { error: false, move: false, angle: next, targetAngle, steps: 0 };
+      }
+      const moved = moveToAngle(next, panel);
+      return {
+        error: false,
+        move: true,
+        angle: moved.clamped,
+        targetAngle: moved.target,
+        steps: moved.steps,
+      };
+    }
+
+    return { glareRatio, calcOptimalAngle, shouldMove, compute };
+  }
+
+  const { glareRatio, calcOptimalAngle, shouldMove, compute } = bindLaw(P);
+
+  // A key that is missing, or is not a finite number, keeps the firmware value.
+  function withParams(params) {
+    const pick = (key) => (Number.isFinite(params?.[key]) ? params[key] : P[key]);
+    return bindLaw({
+      glareThreshold: pick('glareThreshold'),
+      gainDegPerRatio: pick('gainDegPerRatio'),
+      deadbandDeg: pick('deadbandDeg'),
+      minLux: pick('minLux'),
+    });
   }
 
   // No schedule, cloud, or calibration — those are not in the .ino.
@@ -203,6 +222,7 @@
     lroundf,
     stepsFor,
     moveToAngle,
+    withParams,
     STEPS_PER_DEGREE_F32,
     PANEL_LIMITS,
     GLARE_THRESHOLD,
