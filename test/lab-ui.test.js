@@ -577,6 +577,29 @@ test('lab calibration: the threshold slider changes the decision for the same li
   assert.ok(y() < low, 'a higher threshold is drawn higher');
 });
 
+test('lab calibration: the card itself says what the trial values do to the tilt', () => {
+  const { get, getEl } = loadLabUi();
+  const angles = () => [...getEl('calLive').innerHTML.matchAll(/<b>([\d.]+)°<\/b>/g)].map((m) => Number(m[1]));
+  get('tick()');
+  assert.deepEqual(angles(), [0, 0]);
+  assert.match(getEl('calLive').innerHTML, /אין בוהק/);
+
+  getEl('calDirect').fire('click');
+  get('tick()');
+  const [same, firmware] = angles();
+  assert.ok(firmware > 0, 'light at the sensor tilts the screen');
+  assert.equal(same, firmware);
+
+  slide(getEl('calGain'), 1);
+  get('tick()');
+  assert.ok(angles()[0] < firmware, 'less gain, less tilt');
+  assert.ok(Math.abs(angles()[1] - firmware) < 3, 'the firmware side does not follow the sliders');
+
+  getEl('failTop').fire('click');
+  get('tick()');
+  assert.deepEqual(angles(), []);
+});
+
 test('lab calibration: the arm follows the sliders in the running loop', () => {
   const settle = ({ get }) => {
     for (let i = 0; i < 200; i += 1) get('tick()');

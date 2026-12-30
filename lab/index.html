@@ -57,6 +57,10 @@ pre.mono{background:#0d1117;border:1px solid #21262d;border-radius:8px;padding:1
 .times label.sl{margin-top:4px}
 input[type=time]{width:100%;min-width:0;min-height:44px;background:#0d1117;border:1px solid #30363d;color:#e8e8f0;border-radius:8px;padding:8px 10px;font-family:inherit;font-size:1rem;font-weight:600;color-scheme:dark;direction:ltr}
 .side{display:grid;gap:16px;align-content:start;min-width:0}
+/* On a wide screen the room stays in view while the cards beside it are changed. */
+@media(min-width:861px) and (min-height:760px){.grid{align-items:start}.stay{position:sticky;top:12px}}
+.cal-live{background:#0d1117;border:1px solid #21262d;border-radius:8px;padding:10px 12px;margin:14px 0 0;font-size:.85rem;line-height:1.6;font-variant-numeric:tabular-nums}
+.cal-live b{font-size:1.05rem}
 </style>
 </head>
 <body>
@@ -85,7 +89,7 @@ input[type=time]{width:100%;min-width:0;min-height:44px;background:#0d1117;borde
   <p class="lead">גררו את מקור האור. הלולאה מריצה את חוק ההחלטה של הקושחה. מתחת — קונסולת תקלות: הורגים חיישן, מנתקים WiFi, או שולחים זווית מעל הגבול, ורואים מה הקושחה עושה במקום להתרסק.</p>
 
   <div class="grid">
-    <div class="card">
+    <div class="card stay">
       <h2>חדר וירטואלי</h2>
       <svg id="room" viewBox="0 0 800 420" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="roomTitle" aria-describedby="roomHint">
         <title id="roomTitle">חדר עם מסך, שני חיישנים ומקור אור ניתן לגרירה</title>
@@ -193,8 +197,9 @@ input[type=time]{width:100%;min-width:0;min-height:44px;background:#0d1117;borde
       <input type="range" id="calGain" min="1" max="10" step="0.5" value="5" dir="ltr" aria-valuetext="5.0°">
       <label class="sl" for="calDeadband">אזור מת (לא זז מתחת ל): <span id="calDeadbandVal">1.0°</span></label>
       <input type="range" id="calDeadband" min="0.5" max="5" step="0.5" value="1" dir="ltr" aria-valuetext="1.0°">
-      <p class="hint">כדי לראות הבדל, בחרו בחדר את התרחיש «מול החיישן».</p>
+      <p class="cal-live" id="calLive"></p>
       <div class="row" style="margin:12px 0 0">
+        <button type="button" class="btn" id="calDirect">אור מול החיישן</button>
         <button type="button" class="btn" id="calReset">חזרה לערכי הקושחה</button>
       </div>
     </section>
@@ -534,6 +539,7 @@ function tick() {
   // stale value. Inside the deadband nothing changes.
   const decision = decide(luxTop, luxBot, targetAngle, panel);
   sampleRatio(decision.ratio);
+  paintCalLive(decision);
   // Quiet hours replace the auto law only. A manual command turns auto off, so
   // it still moves the arm, as it would on the board.
   const night = autoMode && quietNow();
@@ -785,6 +791,20 @@ document.getElementById('cmd15').addEventListener('click', function () {
   httpCall('POST', '/set-angle', { deg: '15' });
 });
 
+// What the sliders do to the arm, in the calibration card itself: on a phone the room is off screen there.
+function paintCalLive(decision) {
+  const box = document.getElementById('calLive');
+  let html;
+  if (decision.hold) html = 'אחד החיישנים לא מחזיר קריאה, אז אין זווית להשוות.';
+  else {
+    const held = targetAngle;
+    const firmware = calcOptimalAngle(lastLux.top, lastLux.bot, PANEL_NAMES[panel], held);
+    html = 'באור הנוכחי: הטיה של <b>' + decision.angle.toFixed(1) + '°</b> עם הערכים כאן, ו־<b>' + firmware.toFixed(1) + '°</b> עם ערכי הקושחה.' +
+      (decision.angle === 0 && firmware === 0 ? ' אין בוהק, אז המסך נשאר ישר.' : '');
+  }
+  if (box.dataset.shown !== html) { box.innerHTML = html; box.dataset.shown = html; }
+}
+
 const CAL_SLIDERS = {
   glareThreshold: { id: 'calGlare', unit: '' },
   gainDegPerRatio: { id: 'calGain', unit: '°' },
@@ -813,6 +833,11 @@ for (const [key, { id }] of Object.entries(CAL_SLIDERS)) {
     SM_LAB_PARAMS.save(labStorage(), cal);
   });
 }
+document.getElementById('calDirect').addEventListener('click', () => {
+  const p = LIGHT_PRESETS.direct;
+  setLight(p.x, p.y, 'direct');
+  addLog('תרחיש תאורה: ' + p.label + ' (' + p.x + ', ' + p.y + ')');
+});
 document.getElementById('calReset').addEventListener('click', () => {
   setCal(null);
   SM_LAB_PARAMS.save(labStorage(), cal);
