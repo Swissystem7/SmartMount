@@ -61,6 +61,7 @@ input[type=time]{width:100%;min-width:0;min-height:44px;background:#0d1117;borde
 @media(min-width:861px) and (min-height:760px){.grid{align-items:start}.stay{position:sticky;top:12px}}
 .cal-live{background:#0d1117;border:1px solid #21262d;border-radius:8px;padding:10px 12px;margin:14px 0 0;font-size:.85rem;line-height:1.6;font-variant-numeric:tabular-nums}
 .cal-live b{font-size:1.05rem}
+.cal-live strong{color:#ffc02e}
 </style>
 </head>
 <body>
@@ -539,7 +540,6 @@ function tick() {
   // stale value. Inside the deadband nothing changes.
   const decision = decide(luxTop, luxBot, targetAngle, panel);
   sampleRatio(decision.ratio);
-  paintCalLive(decision);
   // Quiet hours replace the auto law only. A manual command turns auto off, so
   // it still moves the arm, as it would on the board.
   const night = autoMode && quietNow();
@@ -556,6 +556,9 @@ function tick() {
       moved = true;
     }
   }
+
+  recentMoves = [...recentMoves, moved].slice(-24);
+  paintCalLive(decision);
 
   if (currentSteps !== targetSteps) {
     const dir = Math.sign(targetSteps - currentSteps);
@@ -792,6 +795,9 @@ document.getElementById('cmd15').addEventListener('click', function () {
 });
 
 // What the sliders do to the arm, in the calibration card itself: on a phone the room is off screen there.
+// Recent ticks, true where the arm got a new target. Many in a row means it never settles: the tilt itself
+// changes what the sensors see.
+let recentMoves = [];
 function paintCalLive(decision) {
   const box = document.getElementById('calLive');
   let html;
@@ -800,7 +806,8 @@ function paintCalLive(decision) {
     const held = targetAngle;
     const firmware = calcOptimalAngle(lastLux.top, lastLux.bot, PANEL_NAMES[panel], held);
     html = 'באור הנוכחי: הטיה של <b>' + decision.angle.toFixed(1) + '°</b> עם הערכים כאן, ו־<b>' + firmware.toFixed(1) + '°</b> עם ערכי הקושחה.' +
-      (decision.angle === 0 && firmware === 0 ? ' אין בוהק, אז המסך נשאר ישר.' : '');
+      (decision.angle === 0 && firmware === 0 ? ' אין בוהק, אז המסך נשאר ישר.' : '') +
+      (recentMoves.filter(Boolean).length >= 8 ? ' <strong>הזרוע מתנדנדת ולא נרגעת</strong>: כל הטיה משנה את מה שהחיישנים רואים. נסו עוצמת הטיה נמוכה יותר או אזור מת גדול יותר.' : '');
   }
   if (box.dataset.shown !== html) { box.innerHTML = html; box.dataset.shown = html; }
 }

@@ -600,6 +600,18 @@ test('lab calibration: the card itself says what the trial values do to the tilt
   assert.deepEqual(angles(), []);
 });
 
+test('lab calibration: values that keep the arm swinging say so, and the firmware values do not', () => {
+  const run = (change) => {
+    const lab = loadLabUi();
+    change(lab);
+    lab.getEl('calDirect').fire('click');
+    for (let i = 0; i < 400; i += 1) lab.get('tick()');
+    return /מתנדנדת/.test(lab.getEl('calLive').innerHTML);
+  };
+  assert.equal(run(() => {}), false);
+  assert.equal(run(({ getEl }) => { slide(getEl('calGlare'), 1.5); slide(getEl('calGain'), 10); }), true);
+});
+
 test('lab calibration: the arm follows the sliders in the running loop', () => {
   const settle = ({ get }) => {
     for (let i = 0; i < 200; i += 1) get('tick()');
