@@ -18,8 +18,13 @@ export default async ({ base, phone, check }) => {
     check((await page.textContent('#calGlareVal')) === '1.5', w + 'the slider shows its value');
     check(await page.isVisible('#calTag'), w + 'the "different from the firmware" tag shows');
     check((await page.textContent('#ratioThresholdVal')) === '1.5', w + 'the dashed line follows the slider');
+    await page.click('#calDirect'); await page.waitForTimeout(3500);
+    const live = await page.textContent('#calLive');
+    const [t, f] = [...live.matchAll(/([\d.]+)°/g)].map((m) => Number(m[1]));
+    check(t > f && f > 0, w + 'the card compares both tilts: ' + live);
     const steep = await angle();
-    await page.locator('#calGlare').scrollIntoViewIfNeeded();
+    await page.locator('#calLive').scrollIntoViewIfNeeded();
+    if (size.width > 500) { const b = await page.locator('#room').boundingBox(); check(b.y >= 0 && b.y < 200, w + 'the room stays in view, y=' + b.y); }
     await page.shot('calibration' + wide);
     await page.reload(); await page.waitForTimeout(700);
     check((await page.inputValue('#calGlare')) === '1.5', w + 'the values are kept after a reload');
@@ -32,7 +37,7 @@ export default async ({ base, phone, check }) => {
     await page.locator('#quietOn').scrollIntoViewIfNeeded();
     await page.shot('night' + wide);
     await page.locator('#simClock').fill('720'); await page.waitForTimeout(1500);
-    check(!/שקט/.test(await page.textContent('#mDec')), w + 'at 12:00 the normal law is back: ' + (await page.textContent('#mDec')).trim());
+    check(!/לילה/.test(await page.textContent('#mDec')), w + 'at 12:00 the normal law is back: ' + (await page.textContent('#mDec')).trim());
     await page.shot('top' + wide, true);
   }
 };
